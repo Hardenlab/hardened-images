@@ -9,6 +9,29 @@
 # note = "Comes from X; no fixed release yet."
 
 
+# Shown at the top of VULNERABILITIES.md: what is left that this lab can't fix, and why.
+limits = """
+**This image is not free of serious vulnerabilities, and it can't be made so here.** The reported ones (high or
+critical with a fix) are down to 3, in transformers, and none of them is reachable in this image (see the
+residuals below). Frigate's base still carries critical and high vulnerabilities that have no fix in Debian 12:
+curl, glibc, SQLite, libxml2, GLib, krb5, expat, OpenSSL and others, counted in the table and each listed with a
+note on when it matters. Debian marks most of them "won't fix" (issues it doesn't backport to a stable release)
+and the rest "not fixed" yet: when Debian fixes one, the next build of this image takes it.
+
+Removing them needs a Debian 13 base, and this lab doesn't make that move on its own. Frigate's official image
+installs Debian 12 packages (and Python 3.11) on a Debian 13 system. Debian 13 ships Python 3.13, which needs
+numpy 2.1 or later, while Frigate 0.18 is built on numpy 1.26 and on native packages for Python 3.11 (ONNX
+Runtime, TensorFlow, OpenVINO). The only way around it would mix Debian 13 libraries with a Python 3.11 from
+elsewhere and change the drivers for hardware acceleration (Intel, AMD, Nvidia, Coral, Hailo), most of which can't
+be tested here: the risk of breaking someone's setup is larger than the gain. That move belongs to Frigate's
+developers; when a Frigate release makes it, this image is rebuilt on it.
+
+What this image gives is the official one with every fix that could be applied and tested: fewer
+vulnerabilities, not none. Judge the remaining ones with their notes, against how your cameras and your network
+are exposed.
+"""
+
+
 [[note]]
 vulnerabilities = ["*"]
 packages = ["curl", "libcurl4"]

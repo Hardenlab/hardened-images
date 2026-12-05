@@ -10,10 +10,11 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 10 → 0 |
 | `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg added for video previews (as in Nextcloud All-in-One); starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 25 (KEV and high/critical with a fix) → 0 |
 | `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 19 → 0 |
-| `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; one FFmpeg 9.1 (shared build) instead of Frigate's 8.1.1 and the 5.1 inside opencv's wheels; opencv 4.14 built against it; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.3`: 304 (38 critical) → 3, all not affected (transformers, documented). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0 |
+| `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; one FFmpeg 9.1 (shared build) instead of Frigate's 8.1.1 and the 5.1 inside opencv's wheels; opencv 4.14 built against it; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.3`: 304 (38 critical) → 3, all not affected (transformers, documented). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0. **Still has critical and high vulnerabilities without a fix** from Frigate's Debian 12 base: see [its limits](images/frigate/VULNERABILITIES.md#limits) |
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
-fixed version. Only frigate has residual vulnerabilities today (see below).
+fixed version. Only frigate has residual vulnerabilities today (see below), and only frigate keeps critical
+vulnerabilities without a fix that this lab can't remove (its base is Frigate's choice: see its limits).
 
 **What scanners don't see.** Syft recognises FFmpeg by the text `FFmpeg version 9.1` that release builds carry.
 Builds made from git, such as BtbN's that Frigate uses, say `FFmpeg version n9.1-10-g918444b930` instead, so neither
@@ -68,7 +69,10 @@ They are drop-in replacements, except that **nothing runs as root** (frigate apa
   image. Its `/etc/os-release`
   says Debian 13 while the packages are Debian 12's, so the label `org.hardenlab.grype-distro=debian:12` tells
   scanners the right distribution (`scripts/scan.sh` applies it; with Grype alone, scan an SBOM whose distribution
-  you set). The residuals and when they matter are in [its report](images/frigate/VULNERABILITIES.md).
+  you set). **It is not free of serious vulnerabilities**: Frigate's Debian 12 packages keep critical and high
+  ones that Debian doesn't fix, and moving to Debian 13 would need numpy 2 and other drivers, which Frigate 0.18
+  doesn't support and which can't be tested here for every GPU and accelerator. Fewer vulnerabilities, not none:
+  the limits, the residuals and when each one matters are in [its report](images/frigate/VULNERABILITIES.md).
 
 ## Residual vulnerabilities
 

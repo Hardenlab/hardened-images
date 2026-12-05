@@ -189,6 +189,13 @@ def load_notes(path: Path) -> list[dict]:
     return notes
 
 
+def load_limits(path: Path) -> str:
+    """The image's limits (top-level `limits` in notes.toml): what is left that this lab can't fix, and why."""
+    import tomllib
+
+    return tomllib.loads(path.read_text()).get("limits", "").strip() if path.exists() else ""
+
+
 def notes_for(notes: list[dict], f: dict) -> list[dict]:
     return [n for n in notes if f["package"] in n["packages"] and f["version"] == n["version"]
             and ("*" in n["vulns"] or f["vulnerability"] in n["vulns"])]
@@ -222,6 +229,9 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         "documented as residuals (`residuals.toml`, published with the image as signed OpenVEX). The others are "
         "listed for completeness; notes on them come from `notes.toml`.",
     ]
+    limits = load_limits(notes_toml)
+    if limits:
+        out += ["", "## Limits", "", limits]
     for scan_dir in scan_dirs:
         meta = json.loads((scan_dir / "meta.json").read_text())
         findings = all_findings(scan_dir / "grype.json")
