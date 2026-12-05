@@ -14,3 +14,36 @@
 # how_to_check = "Look for imports of libexample.x in your code or configuration."
 # review = "When Alpine ships libexample 1.2.4."
 # added = "2026-12-05"
+#
+# [[false_positive]]                 # a finding that doesn't apply to the package at all: published as not_affected
+# vulnerabilities = ["CVE-2026-00000"]
+# packages = ["libexample"]
+# version = "*"                      # exact version, or "*" when the mistake doesn't depend on it
+# justification = "component_not_present"
+# why = "What the scanner matched, and why it isn't the affected component."
+# added = "2026-12-05"
+
+# Advisories from 2014-2017 about ImageMagick releases of that time (6.9.x and 7.0.x, fixed then). In NVD they have
+# no version range (cpe imagemagick:*), so Grype matches them against every release; Alpine never listed them.
+[[false_positive]]
+vulnerabilities = ["CVE-2014-9826", "CVE-2016-7538", "CVE-2017-5506"]
+packages = ["imagemagick", "imagemagick-jp2", "imagemagick-jpeg", "imagemagick-jxl", "imagemagick-libs",
+            "imagemagick-pango", "imagemagick-pdf", "imagemagick-raw", "imagemagick-svg", "imagemagick-tiff",
+            "imagemagick-webp"]
+version = "*"
+justification = "vulnerable_code_not_present"
+why = """Advisories about ImageMagick releases from 2014 to 2017, fixed in those years (6.9.x and 7.0.x). NVD
+records them without a version range, so they are matched against every ImageMagick release, this 7.1 one too."""
+added = "2026-12-05"
+
+# Malicious npm packages that took the names of Nextcloud apps. Grype matches the package.json of the real apps
+# shipped with Nextcloud, which are marked "private": true (npm refuses to publish them).
+[[false_positive]]
+vulnerabilities = ["GHSA-46fq-v4pg-gr3j", "GHSA-qqc2-7f54-r7wp"]
+packages = ["files_pdfviewer", "firstrunwizard"]
+version = "*"
+justification = "component_not_present"
+why = """The advisory is about a malicious npm package that took the name of a Nextcloud app. What was found is the
+package.json of the app itself, shipped with Nextcloud in /usr/src/nextcloud/apps and marked "private": true, which
+npm refuses to publish: no npm package is installed."""
+added = "2026-12-05"

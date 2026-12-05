@@ -135,7 +135,7 @@ jobs:
         run: |
           python3 -I scripts/residuals.py vex scan/grype.json "images/$NAME/residuals.toml" "$REPO" "$DIGEST" > vex.json
           n=$(python3 -c 'import json; print(len(json.load(open("vex.json"))["statements"]))')
-          echo "residual vulnerabilities (OpenVEX statements): $n" >> "$GITHUB_STEP_SUMMARY"
+          echo "OpenVEX statements (residuals and false positives): $n" >> "$GITHUB_STEP_SUMMARY"
       - name: Attest the OpenVEX document
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:

@@ -21,9 +21,10 @@ Previews are made for MP4/MOV/3GP, Matroska/WebM, AVI, MPEG-TS/PS, WMV/ASF, FLV 
 VP8, VP9, AV1, MPEG-1/2/4, WMV/VC-1, H.263, Motion JPEG, Theora or ProRes video, HDR included (tone-mapped). A
 video in another format gets no preview; it is stored, opened and downloaded as usual.
 
-What is left has no fix yet: ImageMagick advisories from 2014 and 2017 that match every release, SQLite, GLib,
-CUPS libraries, and two Nextcloud apps mistaken for npm packages, each listed below with a note on when it
-matters.
+What is left has no fix yet (SQLite, GLib, CUPS libraries and others), each listed below with a note on when it
+matters. Five findings, three of them critical, are false positives declared in the image's OpenVEX: ImageMagick
+advisories from 2014 to 2017 that NVD records without a version range, and two Nextcloud apps mistaken for
+malicious npm packages of the same name.
 """
 
 
@@ -46,25 +47,7 @@ version = "2.88.4-r0"
 note = "GLib's parser of D-Bus introspection XML; matters only to a process that parses untrusted D-Bus introspection data. There is no D-Bus in the container. No fixed Alpine package yet."
 
 [[note]]
-vulnerabilities = ["CVE-2014-9826", "CVE-2017-5506"]
-packages = ["imagemagick", "imagemagick-jp2", "imagemagick-jpeg", "imagemagick-jxl", "imagemagick-libs", "imagemagick-pango", "imagemagick-pdf", "imagemagick-raw", "imagemagick-svg", "imagemagick-tiff", "imagemagick-webp"]
-version = "7.1.2.36-r0"
-note = "Old ImageMagick advisories (2014 and 2017, fixed in ImageMagick releases of that time) whose data has no version range, so they match every release. ImageMagick is here as the PHP imagick extension of the official image, used for some previews."
-
-[[note]]
 vulnerabilities = ["*"]
 packages = ["sqlite-libs"]
 version = "3.53.4-r0"
 note = "SQLite from Alpine; the fixes are in 3.54.x, not yet in Alpine. Most are in the sqlite3 command-line shell or need an attacker-supplied database. Nextcloud uses it only when installed on SQLite (fine for tests; use PostgreSQL or MySQL/MariaDB otherwise)."
-
-[[note]]
-vulnerability = "GHSA-46fq-v4pg-gr3j"
-package = "files_pdfviewer"
-version = "8.0.0-dev.0"
-note = "False positive. The advisory is about a malicious npm package that took the name of this Nextcloud app; what Grype found is the package.json of the app shipped with Nextcloud, not that npm package."
-
-[[note]]
-vulnerability = "GHSA-qqc2-7f54-r7wp"
-package = "firstrunwizard"
-version = "8.0.0-dev.0"
-note = "False positive. The advisory is about a malicious npm package that took the name of this Nextcloud app; what Grype found is the package.json of the app shipped with Nextcloud, not that npm package."

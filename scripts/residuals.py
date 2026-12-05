@@ -4,6 +4,9 @@
 Reported: every known exploited vulnerability (CISA KEV) at any severity, plus every high or critical one whose
 package already has a fix. Each reported finding must be fixed in the image or documented as a residual, in the
 image's residuals.toml (at build time) or in its published OpenVEX document (when re-checking a published image).
+residuals.toml also declares false positives ([[false_positive]]): findings at any severity, reported or not, that
+don't apply to the package at all (a wrong match by the scanner or its data). They go into the OpenVEX document as
+not_affected too, so a scan that applies it no longer shows them.
 
     residuals.py check <grype.json> <residuals.toml | vex.json>
         exit 1 if a reported finding is not documented
@@ -38,7 +41,41 @@ JUSTIFICATIONS = {
 }
 SEVERITY_ORDER = ("Critical", "High", "Medium", "Low", "Negligible", "Unknown")
 FIELDS = ("vulnerability", "package", "version", "status", "why", "applies_when", "how_to_check", "review", "added")
+FALSE_POSITIVE_FIELDS = ("packages", "version", "justification", "why", "added")
 OPENVEX_CONTEXT = "https://openvex.dev/ns/v0.2.0"
+
+
+def matches(grype_json: Path) -> dict[tuple, str]:
+    """Every finding at any severity: (vulnerability, package, version) -> purl."""
+    return {(m["vulnerability"]["id"], m["artifact"]["name"], m["artifact"]["version"]): m["artifact"].get("purl", "")
+            for m in json.loads(grype_json.read_text())["matches"]}
+
+
+def load_false_positives(path: Path) -> list[dict]:
+    """[[false_positive]] entries of residuals.toml: vulnerability or vulnerabilities, packages, version (exact, or
+    "*" when the mistake doesn't depend on it, e.g. advisory data without a version range), justification, why."""
+    import tomllib
+
+    if not path.exists() or path.suffix != ".toml":
+        return []
+    entries = []
+    for n, entry in enumerate(tomllib.loads(path.read_text()).get("false_positive", []), 1):
+        where = f"{path} false_positive #{n}"
+        vulns = entry.get("vulnerabilities") or ([entry["vulnerability"]] if entry.get("vulnerability") else [])
+        missing = [f for f in FALSE_POSITIVE_FIELDS if not entry.get(f)] + ([] if vulns else ["vulnerability"])
+        if missing:
+            sys.exit(f"{where}: missing {', '.join(missing)}")
+        if entry["justification"] not in JUSTIFICATIONS:
+            sys.exit(f"{where}: justification must be one of {', '.join(sorted(JUSTIFICATIONS))}")
+        entries.append({"vulns": set(vulns), "packages": set(entry["packages"]), "version": str(entry["version"]),
+                        "justification": entry["justification"], "why": " ".join(entry["why"].split()),
+                        "added": entry["added"], "label": f"{','.join(sorted(vulns))} {entry['version']}"})
+    return entries
+
+
+def false_positive(entries: list[dict], vulnerability: str, package: str, version: str) -> dict | None:
+    return next((e for e in entries if vulnerability in e["vulns"] and package in e["packages"]
+                 and e["version"] in ("*", version)), None)
 
 
 def reported(grype_json: Path) -> list[dict]:
@@ -98,16 +135,25 @@ def documented_keys(path: Path) -> tuple[set, str]:
 def check(grype_json: Path, documented: Path) -> int:
     findings = reported(grype_json)
     keys, by = documented_keys(documented)
+    false_positives = load_false_positives(documented)
+    found = matches(grype_json)
     undocumented = 0
     for f in findings:
         key = (f["vulnerability"], f["purl"]) if by == "purl" else (f["vulnerability"], f["package"], f["version"])
-        state = "documented" if key in keys else "NOT DOCUMENTED"
-        undocumented += key not in keys
+        fp = false_positive(false_positives, f["vulnerability"], f["package"], f["version"])
+        state = "documented" if key in keys else "false positive" if fp else "NOT DOCUMENTED"
+        undocumented += state == "NOT DOCUMENTED"
         keys.discard(key)
         print(f"  {state:14} {f['vulnerability']:20} {f['severity']:8} {'KEV ' if f['kev'] else ''}"
               f"{f['package']} {f['version']} (fix: {f['fix']})")
+    if by == "purl":
+        # a published OpenVEX also holds the false positives, found at any severity
+        keys -= {(v, purl) for (v, _, _), purl in found.items()}
     for key in sorted(keys):
         print(f"  stale          {' '.join(key)}: documented but no longer reported, remove it", file=sys.stderr)
+    for e in false_positives:
+        if not any(false_positive([e], *k) for k in found):
+            print(f"  stale          false positive {e['label']}: no longer found, remove it", file=sys.stderr)
     documented_count = len(findings) - undocumented
     print(f"reported {len(findings)}: {documented_count} documented residuals, {undocumented} not documented")
     if undocumented:
@@ -137,6 +183,21 @@ def vex(grype_json: Path, residuals_toml: Path, repository: str, digest: str) ->
             statement["action_statement"] = (f"Relevant only in this case: {r['applies_when']} "
                                              f"How to check: {r['how_to_check']}")
         statements.append(statement)
+    false_positives = load_false_positives(residuals_toml)
+    declared = set()
+    for (vulnerability, package, version), purl in sorted(matches(grype_json).items()):
+        e = false_positive(false_positives, vulnerability, package, version)
+        if e is None or (vulnerability, purl) in declared:
+            continue
+        declared.add((vulnerability, purl))
+        statements.append({
+            "vulnerability": {"name": vulnerability},
+            "products": [{"@id": product, "subcomponents": [{"@id": purl}]}],
+            "status": "not_affected",
+            "justification": e["justification"],
+            "impact_statement": f"False positive: {e['why']}",
+            "status_notes": f"False positive (documented {e['added']})",
+        })
     document = {
         "@context": OPENVEX_CONTEXT,
         "@id": f"https://github.com/Hardenlab/hardened-images/vex/{name}/{digest}",
@@ -229,6 +290,7 @@ def cell(text: str) -> str:
 
 def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Path]) -> int:
     residuals = {(r["vulnerability"], r["package"], r["version"]): r for r in load_residuals(residuals_toml)}
+    false_positives = load_false_positives(residuals_toml)
     notes = load_notes(notes_toml)
     used: set[int] = set()
     first = json.loads((scan_dirs[0] / "grype.json").read_text())["descriptor"]
@@ -244,7 +306,8 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         "",
         "**Reported** findings (known exploited at any severity, or high/critical with a fix) are fixed or "
         "documented as residuals (`residuals.toml`, published with the image as signed OpenVEX). The others are "
-        "listed for completeness; notes on them come from `notes.toml`.",
+        "listed for completeness; notes on them come from `notes.toml`. False positives (findings that don't apply "
+        "to the package at all) are declared in `residuals.toml` and published in the same OpenVEX as not affected.",
         "",
         "Counts and rows are per vulnerability and source package: Grype reports a vulnerability once for every "
         "binary package built from the same source (e.g. `curl` and `libcurl4`), here they are one row.",
@@ -269,8 +332,12 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         for g in grouped(findings):
             f = g[0]
             status = []
+            fp = next((e for m in g if (e := false_positive(false_positives, m["vulnerability"], m["package"],
+                                                             m["version"]))), None)
+            if fp:
+                status.append(f"**False positive** (not affected in the image's OpenVEX). {fp['why']}")
             for member in g:
-                if not is_reported(member):
+                if not is_reported(member) or fp:
                     continue
                 r = residuals.get((member["vulnerability"], member["package"], member["version"]))
                 if r is None:
