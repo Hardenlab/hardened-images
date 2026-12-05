@@ -14,3 +14,22 @@
 # how_to_check = "Look for imports of libexample.x in your code or configuration."
 # review = "When Alpine ships libexample 1.2.4."
 # added = "2026-12-05"
+#
+# [[false_positive]]                 # a finding that doesn't apply to the package at all: published as not_affected
+# vulnerabilities = ["CVE-2026-00000"]
+# packages = ["libexample"]
+# version = "*"                      # exact version, or "*" when the mistake doesn't depend on it
+# justification = "component_not_present"
+# why = "What the scanner matched, and why it isn't the affected component."
+# added = "2026-12-05"
+
+# Advisories from 2014-2017 about ImageMagick releases of that time (6.9.x and 7.0.x, fixed then). In NVD they have
+# no version range (cpe imagemagick:*), so Grype matches them against every release; Alpine never listed them.
+[[false_positive]]
+vulnerabilities = ["CVE-2014-9826", "CVE-2016-7538", "CVE-2017-5506"]
+packages = ["imagemagick-libs"]
+version = "*"
+justification = "vulnerable_code_not_present"
+why = """Advisories about ImageMagick releases from 2014 to 2017, fixed in those years (6.9.x and 7.0.x). NVD
+records them without a version range, so they are matched against every ImageMagick release, this 7.1 one too."""
+added = "2026-12-05"

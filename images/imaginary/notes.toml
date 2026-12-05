@@ -21,16 +21,10 @@ version = "2.88.4-r0"
 note = "GLib's parser of D-Bus introspection XML; matters only to a process that parses untrusted D-Bus introspection data. There is no D-Bus in the container. No fixed Alpine package yet."
 
 [[note]]
-vulnerabilities = ["CVE-2014-9826", "CVE-2017-5506"]
-packages = ["imagemagick-libs"]
-version = "7.1.2.36-r0"
-note = "Old ImageMagick advisories (2014 and 2017, fixed in ImageMagick releases of that time) whose data has no version range, so they match every release. ImageMagick is here as libvips' loader for formats it can't read natively."
-
-[[note]]
 vulnerabilities = ["*"]
 packages = ["openexr-libiex", "openexr-libilmthread", "openexr-libopenexr", "openexr-libopenexrcore"]
 version = "3.4.15-r0"
-note = "OpenEXR's HTJ2K decoder; matters if imaginary is asked to process EXR images from untrusted sources. No fixed Alpine package yet."
+note = "OpenEXR's HTJ2K decoder, in a library libvips links. Not reachable through imaginary: libvips reads OpenEXR only from files, and imaginary hands it images from memory (the HTTP request), so an EXR image is refused even when named .png (the test checks it). It would matter to another program in the container that opened EXR files with libvips. No fixed Alpine package yet."
 
 [[note]]
 vulnerabilities = ["*"]
