@@ -320,10 +320,17 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         findings = all_findings(scan_dir / "grype.json")
         base = all_findings(scan_dir / "base" / "grype.json") if (scan_dir / "base" / "grype.json").exists() else None
         out += ["", f"## {meta['version']}: `{meta['image']}`", "", f"Digest `{meta['digest']}`.", ""]
+        def real(fs: list[dict]) -> list[dict]:
+            return [f for f in fs if not false_positive(false_positives, f["vulnerability"], f["package"], f["version"])]
+
         out += ["| | " + " | ".join(SEVERITY_ORDER) + " | Reported |", "|---|" + "---|" * (len(SEVERITY_ORDER) + 1)]
         if base is not None:
-            out.append(f"| official `{meta['base']}` | {counts(base)} |")
-        out.append(f"| **this image** | {counts(findings)} |")
+            out.append(f"| official `{meta['base']}` | {counts(real(base))} |")
+        out.append(f"| **this image** | {counts(real(findings))} |")
+        dropped = len(grouped(findings)) - len(grouped(real(findings)))
+        if dropped:
+            out += ["", f"Counts leave out the {dropped} false positives declared in `residuals.toml` (in both rows: "
+                        "the official image has the same packages); they are listed below, marked."]
         out.append("")
         if not findings:
             out.append("No known vulnerabilities.")
