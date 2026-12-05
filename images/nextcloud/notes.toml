@@ -8,6 +8,25 @@
 # version = "v1.2.3"
 # note = "Comes from X; no fixed release yet."
 
+# Shown at the top of VULNERABILITIES.md: what is left that this lab can't fix, and why.
+limits = """
+**This image lists more vulnerabilities than the official one, and that is the price of FFmpeg.** Everything
+with a fix is fixed: the reported ones go to 0 (see the table). What is left has no fixed
+Alpine package yet, and most of it comes with FFmpeg, which this image adds for video previews (as Nextcloud
+All-in-One does) and the official image doesn't have: FFmpeg itself, and libraries it pulls in such as ALSA.
+The official image makes no video previews, so it doesn't carry them.
+
+FFmpeg runs only if Nextcloud's movie preview provider is enabled (`OC\\Preview\\Movie` in
+`enabledPreviewProviders`, off by default), and then on the video files people upload. It matters if people you
+don't trust can upload videos. If you don't want video previews, the official image doesn't have this exposure
+(but keeps the reported vulnerabilities this image fixes); when Alpine ships a fixed FFmpeg, the next build of
+this image takes it.
+
+The rest (ImageMagick advisories from 2014 and 2017 that match every release, SQLite, GLib, cJSON, CUPS
+libraries, two Nextcloud apps mistaken for npm packages) is listed below with a note on when it matters.
+"""
+
+
 [[note]]
 vulnerabilities = ["*"]
 packages = ["alsa-lib"]

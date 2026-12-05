@@ -4,20 +4,20 @@ Every known vulnerability of the published `postgres` images, at any severity, g
 
 **Reported** findings (known exploited at any severity, or high/critical with a fix) are fixed or documented as residuals (`residuals.toml`, published with the image as signed OpenVEX). The others are listed for completeness; notes on them come from `notes.toml`.
 
+Counts and rows are per vulnerability and source package: Grype reports a vulnerability once for every binary package built from the same source (e.g. `curl` and `libcurl4`), here they are one row.
+
 ## 18.7: `ghcr.io/hardenlab/postgres:18.7-20261205-2`
 
 Digest `sha256:c645b1630c042135efc22181e8c07ca4a8f3eb1105afd301d719983541537a2b`.
 
 | | Critical | High | Medium | Low | Negligible | Unknown | Reported |
 |---|---|---|---|---|---|---|---|
-| official `docker.io/library/postgres:18.7-alpine` | 3 | 60 | 38 | 5 | 0 | 2 | 63 |
-| **this image** | 0 | 0 | 3 | 0 | 0 | 0 | 0 |
+| official `docker.io/library/postgres:18.7-alpine` | 3 | 49 | 32 | 5 | 0 | 1 | 52 |
+| **this image** | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 
-| Severity | Vulnerability | Package | Version | Fix | Status and notes |
+| Severity | Vulnerability | Packages | Version | Fix | Status and notes |
 |---|---|---|---|---|---|
-| Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
-| Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox-binsh` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
-| Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `ssl_client` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
+| Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox`, `busybox-binsh`, `ssl_client` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
 
 ## 19.0: `ghcr.io/hardenlab/postgres:19.0-20261205-3`
 
@@ -25,11 +25,9 @@ Digest `sha256:0e531f9a99061b9f4b9008406a2b82a78c94355268aa2697eac7c888e1a4138d`
 
 | | Critical | High | Medium | Low | Negligible | Unknown | Reported |
 |---|---|---|---|---|---|---|---|
-| official `docker.io/library/postgres:19.0-alpine` | 3 | 52 | 36 | 5 | 0 | 2 | 55 |
-| **this image** | 0 | 0 | 3 | 0 | 0 | 0 | 0 |
+| official `docker.io/library/postgres:19.0-alpine` | 3 | 45 | 31 | 5 | 0 | 1 | 48 |
+| **this image** | 0 | 0 | 1 | 0 | 0 | 0 | 0 |
 
-| Severity | Vulnerability | Package | Version | Fix | Status and notes |
+| Severity | Vulnerability | Packages | Version | Fix | Status and notes |
 |---|---|---|---|---|---|
-| Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
-| Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox-binsh` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
-| Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `ssl_client` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
+| Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox`, `busybox-binsh`, `ssl_client` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |

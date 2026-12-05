@@ -5,16 +5,19 @@ to run **without root**. Built here once, used by every service that needs them.
 
 | Image | Starts from | What changes | High/critical with a fix, official → here (2026-12-05) |
 |---|---|---|---|
-| `ghcr.io/hardenlab/caddy` | Caddy source, `alpine` | Compiled from source with patched Go dependencies (`images/caddy/raise-modules.txt`) and the latest Go patch release; only the binary, CA certificates and MIME types; uid 1000 | `caddy:2.11-alpine`: 13 (1 critical) → 0 |
-| `ghcr.io/hardenlab/postgres` | `postgres:<version>-alpine` | Alpine packages upgraded; `gosu` removed (an old Go binary holding most of the findings); starts as `postgres` (uid 70) | `postgres:18.7-alpine`: 52 (3 critical) → 0 |
-| `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 10 → 0 |
-| `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg added for video previews (as in Nextcloud All-in-One); starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 25 (KEV and high/critical with a fix) → 0 |
-| `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 19 → 0 |
-| `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; one FFmpeg 9.1 (shared build) instead of Frigate's 8.1.1 and the 5.1 inside opencv's wheels; opencv 4.14 built against it; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.3`: 304 (38 critical) → 3, all not affected (transformers, documented). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0. **Still has critical and high vulnerabilities without a fix** from Frigate's Debian 12 base: see [its limits](images/frigate/VULNERABILITIES.md#limits) |
+| `ghcr.io/hardenlab/caddy` | Caddy source, `alpine` | Compiled from source with patched Go dependencies (`images/caddy/raise-modules.txt`) and the latest Go patch release; only the binary, CA certificates and MIME types; uid 1000 | `caddy:2.11-alpine`: 13 → 0 |
+| `ghcr.io/hardenlab/postgres` | `postgres:<version>-alpine` | Alpine packages upgraded; `gosu` removed (an old Go binary holding most of the findings); starts as `postgres` (uid 70) | `postgres:18.7-alpine`: 52 → 0 |
+| `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 1 → 0 |
+| `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg added for video previews (as in Nextcloud All-in-One); starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 13 → 0. More critical/high **without a fix** than the official image, from the FFmpeg it adds: see [its limits](images/nextcloud/VULNERABILITIES.md#limits) |
+| `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 12 → 0 |
+| `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; one FFmpeg 9.1 (shared build) instead of Frigate's 8.1.1 and the 5.1 inside opencv's wheels; opencv 4.14 built against it; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.3`: 301 → 3, all not affected (transformers, documented). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0. **Still has critical and high vulnerabilities without a fix** from Frigate's Debian 12 base: see [its limits](images/frigate/VULNERABILITIES.md#limits) |
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
-fixed version. Only frigate has residual vulnerabilities today (see below), and only frigate keeps critical
-vulnerabilities without a fix that this lab can't remove (its base is Frigate's choice: see its limits).
+fixed version, and known exploited ones at any severity; one per vulnerability and source package (Grype lists
+`curl` and `libcurl4` separately, these counts don't), on 2026-12-05. Only frigate has residual vulnerabilities today (see below).
+Vulnerabilities **without a fix** are not counted there, and several images still have some, critical ones
+included: each report lists them with a note on when they matter, and the frigate and nextcloud reports open
+with their limits.
 
 **What scanners don't see.** Syft recognises FFmpeg by the text `FFmpeg version 9.1` that release builds carry.
 Builds made from git, such as BtbN's that Frigate uses, say `FFmpeg version n9.1-10-g918444b930` instead, so neither

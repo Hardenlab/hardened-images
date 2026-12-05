@@ -160,6 +160,7 @@ def all_findings(grype_json: Path) -> list[dict]:
             "vulnerability": vuln["id"], "package": artifact["name"], "version": artifact["version"],
             "severity": severity, "kev": bool(vuln.get("knownExploited")), "url": vuln.get("dataSource", ""),
             "fixed": fix.get("state") == "fixed",
+            "source": next((u["name"] for u in artifact.get("upstreams") or [] if u.get("name")), artifact["name"]),
             "fix": ", ".join(fix.get("versions", [])) if fix.get("state") == "fixed"
             else {"not-fixed": "none", "wont-fix": "won't fix"}.get(fix.get("state"), "none known"),
         })
@@ -201,9 +202,25 @@ def notes_for(notes: list[dict], f: dict) -> list[dict]:
             and ("*" in n["vulns"] or f["vulnerability"] in n["vulns"])]
 
 
+def grouped(findings: list[dict]) -> list[list[dict]]:
+    """Findings grouped by (vulnerability, source package, version): one source package often ships several binary
+    packages (Alpine's ffmpeg: ffmpeg-libavcodec, ffmpeg-libavformat...; Debian's curl: curl, libcurl4), and Grype
+    reports the same vulnerability once for each. The report counts and lists each group once."""
+    groups: dict[tuple, list[dict]] = {}
+    for f in findings:
+        groups.setdefault((f["vulnerability"], f["source"], f["version"]), []).append(f)
+    return sorted(groups.values(), key=lambda g: (min(SEVERITY_ORDER.index(f["severity"]) for f in g),
+                                                  g[0]["vulnerability"], g[0]["source"]))
+
+
+def severity(group: list[dict]) -> str:
+    return min((f["severity"] for f in group), key=SEVERITY_ORDER.index)
+
+
 def counts(findings: list[dict]) -> str:
-    cells = [str(sum(f["severity"] == s for f in findings)) for s in SEVERITY_ORDER]
-    return " | ".join(cells + [str(sum(is_reported(f) for f in findings))])
+    groups = grouped(findings)
+    cells = [str(sum(severity(g) == s for g in groups)) for s in SEVERITY_ORDER]
+    return " | ".join(cells + [str(sum(any(is_reported(f) for f in g) for g in groups))])
 
 
 def cell(text: str) -> str:
@@ -228,6 +245,9 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         "**Reported** findings (known exploited at any severity, or high/critical with a fix) are fixed or "
         "documented as residuals (`residuals.toml`, published with the image as signed OpenVEX). The others are "
         "listed for completeness; notes on them come from `notes.toml`.",
+        "",
+        "Counts and rows are per vulnerability and source package: Grype reports a vulnerability once for every "
+        "binary package built from the same source (e.g. `curl` and `libcurl4`), here they are one row.",
     ]
     limits = load_limits(notes_toml)
     if limits:
@@ -245,23 +265,33 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         if not findings:
             out.append("No known vulnerabilities.")
             continue
-        out += ["| Severity | Vulnerability | Package | Version | Fix | Status and notes |", "|---|---|---|---|---|---|"]
-        for f in findings:
-            key = (f["vulnerability"], f["package"], f["version"])
+        out += ["| Severity | Vulnerability | Packages | Version | Fix | Status and notes |", "|---|---|---|---|---|---|"]
+        for g in grouped(findings):
+            f = g[0]
             status = []
-            if is_reported(f):
-                r = residuals.get(key)
+            for member in g:
+                if not is_reported(member):
+                    continue
+                r = residuals.get((member["vulnerability"], member["package"], member["version"]))
                 if r is None:
-                    status.append("**Reported, not documented**: rebuild, or document it in `residuals.toml`.")
+                    text = (f"**Reported, not documented** (`{member['package']}`): rebuild, or document it in "
+                            "`residuals.toml`.")
                 else:
-                    status.append(f"**Residual, {r['status'].replace('_', ' ')}.** {r['why']} When it matters: "
-                                  f"{r['applies_when']} How to check: {r['how_to_check']} Review: {r['review']}")
-            for note in notes_for(notes, f):
-                used.add(id(note))
-                status.append(note["text"])
+                    text = (f"**Residual, {r['status'].replace('_', ' ')}.** {r['why']} When it matters: "
+                            f"{r['applies_when']} How to check: {r['how_to_check']} Review: {r['review']}")
+                if text not in status:
+                    status.append(text)
+            for member in g:
+                for note in notes_for(notes, member):
+                    used.add(id(note))
+                    if note["text"] not in status:
+                        status.append(note["text"])
+            kev = any(m["kev"] for m in g)
+            fixes = ", ".join(dict.fromkeys(m["fix"] for m in g))
+            packages = ", ".join(f"`{m['package']}`" for m in sorted(g, key=lambda m: m["package"]))
             vuln = f"[{f['vulnerability']}]({f['url']})" if f["url"].startswith("https://") else f["vulnerability"]
-            out.append(f"| {f['severity']}{' (KEV)' if f['kev'] else ''} | {vuln} | `{f['package']}` | "
-                       f"{f['version']} | {cell(f['fix'])} | {cell(' '.join(status))} |")
+            out.append(f"| {severity(g)}{' (KEV)' if kev else ''} | {vuln} | {packages} | "
+                       f"{f['version']} | {cell(fixes)} | {cell(' '.join(status))} |")
     for note in notes:
         if id(note) not in used:
             print(f"stale note {note['label']}: no longer found, remove it from {notes_toml}", file=sys.stderr)
