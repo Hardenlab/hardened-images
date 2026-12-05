@@ -1,36 +1,113 @@
 #!/bin/sh
-# Smoke test: Frigate starts with a minimal configuration (CPU detector, one disabled camera, no MQTT) and its API
-# answers with the expected version; go2rtc answers too. Usage: test.sh <image reference>
+# Test with a camera: go2rtc serves an H.264 test pattern made by the image's FFmpeg (its virtual source; exec sources
+# are disabled by Frigate), Frigate reads it for detection (CPU detector) and recording. Usage: test.sh <image reference>. Checks:
+#  1. FFmpeg is the version named by the label org.hardenlab.ffmpeg, with what Frigate needs from it (libwebp for
+#     export thumbnails, VAAPI and QSV for Intel GPUs);
+#  2. Frigate's API answers with the version of the official image this one replaces, and go2rtc answers;
+#  3. the camera runs (camera and process fps above 0) and recording segments are written (opencv and FFmpeg read
+#     them back);
+#  4. semantic search: the tokenizers of the Jina models load and give the same tokens as the official image
+#     (downloaded from Hugging Face, as Frigate does), the feature extractor works, and the backported fix rejects
+#     a chat template name that would write outside the save directory.
 set -eu
 IMAGE=$1
-VERSION=$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.base.name"}}' "$IMAGE")
-VERSION=${VERSION##*:}
+label() { docker inspect --format "{{index .Config.Labels \"$1\"}}" "$IMAGE"; }
+VERSION=$(label org.opencontainers.image.base.name); VERSION=${VERSION##*:}
+FFMPEG=$(label org.hardenlab.ffmpeg)
 dir=$(mktemp -d); name=frigate-test-$$
 cleanup() { docker rm -f "$name" >/dev/null 2>&1 || true; rm -rf "$dir"; }
 trap cleanup EXIT
+fail() { docker logs "$name" 2>&1 | tail -20 >&2; echo "$1" >&2; exit 1; }
+wait_for() { i=0; until eval "$1"; do i=$((i + 1)); [ $i -lt "$2" ] || fail "$3"; sleep 1; done; }
+
 cat > "$dir/config.yaml" <<'YAML'
 mqtt:
   enabled: false
 detectors:
   cpu1:
     type: cpu
+go2rtc:
+  streams:
+    test: ffmpeg:virtual?video=testsrc2&size=640x360&framerate=5#video=h264
+record:
+  enabled: true
+  continuous:
+    days: 1
 cameras:
   test:
-    enabled: false
     ffmpeg:
       inputs:
         - path: rtsp://127.0.0.1:8554/test
-          roles: [detect]
+          input_args: preset-rtsp-restream
+          roles: [detect, record]
+    detect:
+      width: 640
+      height: 360
+      fps: 5
 YAML
 chmod 755 "$dir"; chmod 666 "$dir/config.yaml"
 docker run -d --name "$name" --shm-size 128m -v "$dir:/config" "$IMAGE" >/dev/null
-i=0
-until docker exec "$name" curl -fsS http://127.0.0.1:5000/api/version 2>/dev/null | grep -q "^$VERSION"; do
-  i=$((i + 1))
-  if [ $i -ge 180 ] || [ "$(docker inspect -f '{{.State.Running}}' "$name")" != true ]; then
-    docker logs "$name" 2>&1 | tail -20 >&2; echo "Frigate API not answering $VERSION" >&2; exit 1
-  fi
-  sleep 1
-done
-docker exec "$name" curl -fsS -o /dev/null http://127.0.0.1:1984/api || { echo "go2rtc not answering" >&2; exit 1; }
+
+ff=/usr/lib/ffmpeg/8.0/bin/ffmpeg
+docker exec "$name" $ff -version | head -1 | grep -qF "ffmpeg version $FFMPEG-" || fail "FFmpeg is not $FFMPEG"
+docker exec "$name" $ff -hide_banner -encoders | grep -q libwebp || fail "FFmpeg without libwebp"
+for hw in vaapi qsv; do docker exec "$name" $ff -hide_banner -hwaccels | grep -qx "$hw" || fail "FFmpeg without $hw"; done
+echo "FFmpeg $FFMPEG with libwebp, VAAPI and QSV"
+
+running() { [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || fail "container stopped"; }
+wait_for "running && docker exec $name curl -fsS http://127.0.0.1:5000/api/version 2>/dev/null | grep -q '^$VERSION'" 180 \
+  "Frigate API not answering $VERSION"
+docker exec "$name" curl -fsS -o /dev/null http://127.0.0.1:1984/api || fail "go2rtc not answering"
 echo "Frigate $VERSION and go2rtc answer"
+
+# shellcheck disable=SC2016
+fps='docker exec '"$name"' curl -fsS http://127.0.0.1:5000/api/stats 2>/dev/null | docker exec -i '"$name"' python3 -c "
+import json, sys
+c = json.load(sys.stdin)[\"cameras\"][\"test\"]
+sys.exit(0 if c[\"camera_fps\"] > 0 and c[\"process_fps\"] > 0 else 1)"'
+wait_for "running && $fps" 120 "the test camera has no frames"
+echo "test camera running"
+wait_for "running && docker exec $name find /media/frigate/recordings -name '*.mp4' | grep -q ." 120 "no recording segment"
+echo "recording segments written"
+
+out=$(docker exec -i -e HF_HUB_DISABLE_PROGRESS_BARS=1 "$name" python3 - 2>&1 <<'PY'
+import os, tempfile
+from pathlib import Path
+from huggingface_hub import hf_hub_download
+from PIL import Image
+from tokenizers import Tokenizer, models
+from transformers import AutoFeatureExtractor, AutoTokenizer, PreTrainedTokenizerFast
+
+text = ["a person walking a dog in the garden"]
+expected = {"jinaai/jina-clip-v1": [101, 1037, 2711, 3788, 1037, 3899, 1999, 1996],
+            "jinaai/jina-clip-v2": [0, 10, 3445, 122395, 10, 10269, 23, 70]}
+for model, ids in expected.items():
+    with tempfile.TemporaryDirectory() as cache:
+        tok = AutoTokenizer.from_pretrained(model, trust_remote_code=True, cache_dir=cache,
+                                            clean_up_tokenization_spaces=True)
+        got = tok(text, padding="max_length", truncation=True, max_length=32)["input_ids"][0][:8]
+        assert got == ids, f"{model}: {got} != {ids}"
+        tok.save_pretrained(os.path.join(cache, "saved"))
+with tempfile.TemporaryDirectory() as d:
+    # same folder as Frigate's (model cache/jinaai/jina-clip-v1): transformers tells the model type from its name
+    d = os.path.join(d, "jinaai", "jina-clip-v1")
+    hf_hub_download("jinaai/jina-clip-v1", "preprocessor_config.json", local_dir=d)
+    px = AutoFeatureExtractor.from_pretrained(d)(images=[Image.new("RGB", (300, 200))], return_tensors="np")
+    assert px["pixel_values"].shape == (1, 3, 224, 224)
+print("semantic search tokenizers and feature extractor ok")
+
+tok = PreTrainedTokenizerFast(tokenizer_object=Tokenizer(models.WordLevel({"a": 0, "[UNK]": 1}, unk_token="[UNK]")))
+tok.chat_template = {"default": "a", "../../PWNED": "x"}
+with tempfile.TemporaryDirectory() as d:
+    try:
+        tok.save_pretrained(os.path.join(d, "save"))
+    except ValueError:
+        pass
+    else:
+        raise SystemExit("chat template path traversal not rejected")
+    assert not Path(d, "PWNED.jinja").exists()
+print("chat template path traversal rejected (GHSA-xrqw-3rrv-vx5w)")
+PY
+) || { echo "$out" | tail -20 >&2; fail "semantic search check failed"; }
+echo "$out" | grep -v -i warn
+echo "ok"

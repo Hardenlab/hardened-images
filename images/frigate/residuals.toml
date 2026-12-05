@@ -16,7 +16,7 @@
 # added = "2026-12-05"
 
 # FFmpeg 5.1.6 bundled inside the opencv wheels (opencv_python_headless.libs, opencv_contrib_python.libs): not the
-# system ffmpeg Frigate records and decodes with (that one is /usr/lib/ffmpeg/8.0, the only version kept here).
+# FFmpeg Frigate reads the cameras and records with (/usr/lib/ffmpeg/8.0, replaced here by a newer release).
 [[residual]]
 vulnerabilities = [
   "CVE-2023-49502",
@@ -55,34 +55,48 @@ vulnerabilities = [
 package = "ffmpeg"
 version = "5.1.6"
 status = "affected"
-why = """The libraries come inside the opencv 4.11 wheels Frigate 0.18 pins. Wheels with a newer FFmpeg start at \
-opencv 4.12, which requires numpy 2, while Frigate 0.18 is built on numpy 1.26: raising opencv alone breaks it."""
-applies_when = """Only when opencv opens media through its own FFmpeg (cv2.VideoCapture) and that media is not trusted. \
-Frigate 0.18 uses it to probe the resolution of the configured camera streams; recording, decoding and the go2rtc \
-restream use the system FFmpeg 8.0. The risk is a malicious stream from a camera or a source you configured."""
-how_to_check = """List the camera inputs in your Frigate config: if they are only your own cameras, reached over a \
-network you control, no untrusted media reaches opencv's FFmpeg."""
-review = "With Frigate 0.19 (numpy 2 and a newer opencv), or sooner if an opencv 4.11 wheel ships a newer FFmpeg."
+why = """The libraries come inside the opencv 4.11 wheels Frigate 0.18 pins. No opencv wheel fixes them all: the \
+latest 4.x (4.14) bundles FFmpeg 8.1.2, still affected by most of these, and declares numpy 2 while Frigate 0.18 is \
+built on numpy 1.26."""
+applies_when = """When opencv opens media through its own FFmpeg (cv2.VideoCapture). Frigate 0.18 does it on every \
+recording segment it writes (to read its duration), on camera inputs that are not RTSP (files, HTTP, RTMP: RTSP \
+inputs are probed with ffprobe), and in debug replay. It matters if a camera or a non-RTSP input can send malicious \
+data: a camera's stream ends up in the recording segments opencv reads. Some of these advisories are in parts \
+opencv's FFmpeg doesn't include (libavfilter, encoders and muxers it never uses)."""
+how_to_check = """List the camera inputs in your Frigate config: non-RTSP inputs from sources you don't control are \
+the main exposure; RTSP cameras on a network you control matter only if a camera itself is compromised."""
+review = "With the next build of this image: opencv built without FFmpeg (Frigate then probes with ffprobe)."
+added = "2026-12-05"
+
+# transformers 4.57.6, the latest 4.x: it fixes the other advisories of the 4.45.2 Frigate ships. Their fixes are only
+# in 5.x, which needs PyTorch for the tokenizers Frigate loads (the Jina models' remote code).
+[[residual]]
+vulnerabilities = ["GHSA-29pf-2h5f-8g72", "GHSA-fgcw-684q-jj6r"]
+package = "transformers"
+version = "4.57.6"
+status = "not_affected"
+justification = "vulnerable_code_not_in_execute_path"
+why = """Fixed only in transformers 5.3 and 5.5, which Frigate 0.18 can't use."""
+applies_when = """Never in this image. Both are in PyTorch model loading: GHSA-29pf-2h5f-8g72 loads an attention \
+kernel from the Hub (needs PyTorch and the kernels package), GHSA-fgcw-684q-jj6r is in the LightGlue model (PyTorch \
+only). Neither PyTorch nor kernels is in the image, so transformers refuses to build those models; Frigate uses \
+transformers only for tokenizers and a feature extractor, its models run on onnxruntime."""
+how_to_check = """python3 -c "import importlib.util as u; print(u.find_spec('torch'), u.find_spec('kernels'))" in \
+the container prints None None."""
+review = "When Frigate moves to transformers 5, or if PyTorch is ever added to the image."
 added = "2026-12-05"
 
 [[residual]]
-vulnerabilities = [
-  "GHSA-29pf-2h5f-8g72",
-  "GHSA-fgcw-684q-jj6r",
-  "GHSA-hxxf-235m-72v3",
-  "GHSA-qxrp-vhvm-j765",
-  "GHSA-wrfc-pvp9-mr9g",
-  "GHSA-xrqw-3rrv-vx5w",
-]
+vulnerability = "GHSA-xrqw-3rrv-vx5w"
 package = "transformers"
-version = "4.45.2"
-status = "affected"
-why = """Frigate 0.18 pins transformers 4.45; the fixed releases (4.48 and later, some only in 5.x) change APIs \
-Frigate's embeddings code relies on."""
-applies_when = """Frigate imports transformers at start, but uses it only for semantic search (the tokenizers of the \
-embedding models). The advisories need a malicious model or file to be loaded. They matter only if semantic search \
-is enabled and loads models or files from a source you do not trust."""
-how_to_check = """In the Frigate config, check semantic_search.enabled; if it is on, check that the models come from \
-Frigate's own default download and not from a custom path or repository."""
-review = "With Frigate 0.19, or whenever Frigate raises transformers."
+version = "4.57.6"
+status = "not_affected"
+justification = "inline_mitigations_already_exist"
+why = """Fixed in transformers 5.10 (commit eaaaf84, PR 46191), which Frigate 0.18 can't use. The same fix is applied \
+to 4.57.6 in this image (images/frigate/patches/), and test.sh checks that it rejects the malicious name."""
+applies_when = """Never in this image: save_pretrained rejects chat template names that would write outside the save \
+directory. Without the fix, semantic search would be exposed: Frigate saves the Jina tokenizers it downloads."""
+how_to_check = """test.sh, "chat template path traversal rejected"; or grep "CWE-22" in \
+transformers/tokenization_utils_base.py."""
+review = "When Frigate moves to transformers 5.10 or later: drop the patch."
 added = "2026-12-05"

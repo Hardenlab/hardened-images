@@ -122,3 +122,9 @@ vulnerabilities = ["*"]
 packages = ["libncurses6", "libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]
 version = "6.4-4"
 note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["GHSA-x9r9-c232-4q39", "GHSA-69w3-r845-3855"]
+packages = ["transformers"]
+version = "4.57.6"
+note = "Both are in PyTorch code paths: load_custom_generate() of generative models (no fixed release yet) and the Trainer's torch.load() (fixed in 5.x, which Frigate 0.18 can't use). PyTorch is not in the image, so neither can run; Frigate uses transformers only for tokenizers and a feature extractor."

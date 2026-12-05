@@ -10,10 +10,15 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 10 → 0 |
 | `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg added for video previews (as in Nextcloud All-in-One); starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 25 (KEV and high/critical with a fix) → 0 |
 | `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 19 → 0 |
-| `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them; unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.3`: 304 (38 critical) → 38, all documented residuals (FFmpeg inside opencv, transformers) |
+| `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; FFmpeg 9.1 instead of Frigate's 8.1.1; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.3`: 304 (38 critical) → 35 documented residuals: 32 in the FFmpeg inside opencv, 3 not affected (transformers). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0 |
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
 fixed version. Only frigate has residual vulnerabilities today (see below).
+
+**What scanners don't see.** Syft doesn't recognise a statically linked FFmpeg, such as the one Frigate records
+with (`/usr/lib/ffmpeg/8.0/bin/ffmpeg`): neither the official image's 8.1.1 nor ours appears in an SBOM. The counts
+above for it come from matching its version against the same Grype data. The frigate image names its FFmpeg
+version in the label `org.hardenlab.ffmpeg`, and its test checks the binary against it.
 
 What is left in each image, at every severity and with notes on where it comes from and when it matters:
 [caddy](images/caddy/VULNERABILITIES.md), [postgres](images/postgres/VULNERABILITIES.md),
@@ -51,9 +56,11 @@ They are drop-in replacements, except that **nothing runs as root** (frigate apa
   the commit Nextcloud AIO pins): set `IMAGINARY_SECRET`, the same key as in Nextcloud's `preview_imaginary_key`;
   without it the container doesn't start. Listens on 9000, as `nobody`, with AIO's limits.
 - **frigate:** the official image with fewer vulnerabilities; same configuration, volumes and devices. It still
-  runs as root, as the official one does (its s6 supervisor and the hardware access need it). Removed: FFmpeg 5.0
-  and 7.0 (only the default 8.0 is left, so `ffmpeg.path` can't select another bundled version) and audio
-  transcription (faster-whisper and PyAV); everything else works as in the official image. Its `/etc/os-release`
+  runs as root, as the official one does (its s6 supervisor and the hardware access need it). FFmpeg is 9.1, from
+  the same builds Frigate uses (BtbN/FFmpeg-Builds), in Frigate's folder `/usr/lib/ffmpeg/8.0`: tested with VAAPI and
+  QSV on Intel, recording, live view and exports. Removed: FFmpeg 5.0 and 7.0 (`ffmpeg.path` can't select another
+  bundled version) and audio transcription (faster-whisper and PyAV); everything else works as in the official
+  image. Its `/etc/os-release`
   says Debian 13 while the packages are Debian 12's, so the label `org.hardenlab.grype-distro=debian:12` tells
   scanners the right distribution (`scripts/scan.sh` applies it; with Grype alone, scan an SBOM whose distribution
   you set). The residuals and when they matter are in [its report](images/frigate/VULNERABILITIES.md).
