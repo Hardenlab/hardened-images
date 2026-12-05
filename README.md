@@ -10,7 +10,7 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 10 → 0 |
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
-fixed version.
+fixed version. None of the images has residual vulnerabilities today (see below).
 
 ## Tags
 
@@ -33,6 +33,39 @@ They are drop-in replacements, except that **nothing runs as root**:
   `/config` must belong to uid 1000: when switching from the official image, run once
   `chown -R 1000:1000` on them (the local CA and certificates are kept).
 
+## Residual vulnerabilities
+
+Every build is scanned: [Syft](https://github.com/anchore/syft) lists the packages of the image,
+[Grype](https://github.com/anchore/grype) matches them (versions in `scripts/tools.env`). A finding is **reported**
+if it is a known exploited vulnerability ([CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog))
+of any severity, or a high/critical one whose package already has a fix.
+
+Every reported finding must be **fixed** in the image or **documented** as a residual, otherwise the build fails.
+A residual is a finding this repository can't fix yet: no upstream fix, or a fix announced but not released. It
+does not stop the image from being published, because the previous build would carry it too; whether it matters
+depends on how the image is used, and that decision belongs to whoever runs it. So each residual says, in
+`images/<name>/residuals.toml`:
+
+- why it is still there, and when to review it;
+- **when it matters**: e.g. *"only if the application passes untrusted input to libexample's X parser"*;
+- **how to check** whether your workload is in that case. If it isn't, the finding doesn't apply to you.
+
+Status `not_affected` (with an [OpenVEX justification](https://github.com/openvex/spec/blob/main/OPENVEX-SPEC.md))
+is only for findings that don't apply to anyone, e.g. code reachable only in a mode the image can't run in.
+Accepting a risk is never done here.
+
+Each published image carries its residuals as a signed [OpenVEX](https://openvex.dev) document (with no
+statements when there are none). To re-check a published image the same way, with today's vulnerability data:
+
+```sh
+gh attestation verify oci://ghcr.io/hardenlab/redis@sha256:<digest> --owner hardenlab \
+  --predicate-type https://openvex.dev/ns/v0.2.0 --format json --jq '.[0].verificationResult.statement.predicate' > vex.json
+scripts/scan.sh ghcr.io/hardenlab/redis@sha256:<digest> vex.json
+```
+
+A finding reported today but not in the VEX was published after the build: it is news, and calls for a rebuild or
+a new residual. To get the same results in your own scans, use the same criterion and scanner versions.
+
 ## Verifying an image
 
 Every published image has a signed build provenance: it was built by this repository's workflow, from a given
@@ -42,6 +75,9 @@ commit.
 gh attestation verify oci://ghcr.io/hardenlab/postgres:18.7-20261205 --owner hardenlab
 ```
 
+Pin images by digest as well (`postgres:18.7-20261205@sha256:...`), after verifying that digest: then what runs is
+exactly what was verified.
+
 ## How images are built
 
 Every image is a folder in `images/`:
@@ -49,14 +85,16 @@ Every image is a folder in `images/`:
 ```
 images/<name>/
   Dockerfile   takes the build argument VERSION (the upstream version)
-  versions     the upstream versions to publish, one per line (postgres: 18.7 and 19.0)
-  test.sh      smoke test: test.sh <image reference> (starts, right uid, answers)
+  versions        the upstream versions to publish, one per line (postgres: 18.7 and 19.0)
+  residuals.toml  documented residual vulnerabilities (usually none)
+  test.sh         smoke test: test.sh <image reference> (starts, right uid, answers)
 ```
 
 **Adding an image** is adding a folder; **a new upstream version** is a line in its `versions` file.
 
-- `scripts/build.sh <name> <version>` builds one version, scans it with Grype (fails on high/critical with a fix,
-  exceptions in `grype.yaml`) and runs its `test.sh`. The workflow runs the same script, then pushes and attests.
+- `scripts/build.sh <name> <version>` builds one version, scans it (`scripts/scan.sh`: fails on a reported finding
+  that is neither fixed nor documented) and runs its `test.sh`. The workflow runs the same script, then pushes and
+  attests (provenance and OpenVEX).
 - The workflow runs **only** when something in `images/` changes on `main`, and builds only what changed (the
   versions added to a `versions` file, or every version of an image whose files changed); or by hand (Actions →
   build → Run workflow). Never on a schedule: a rebuild is a decision, taken when a vulnerability report or a new
