@@ -8,7 +8,7 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/caddy` | Caddy source, `alpine` | Compiled from source with patched Go dependencies (`images/caddy/raise-modules.txt`) and the latest Go patch release; only the binary, CA certificates and MIME types; uid 1000 | `caddy:2.11-alpine`: 13 → 0 |
 | `ghcr.io/hardenlab/postgres` | `postgres:<version>-alpine` | Alpine packages upgraded; `gosu` removed (an old Go binary holding most of the findings); starts as `postgres` (uid 70) | `postgres:18.7-alpine`: 52 → 0 |
 | `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 1 → 0 |
-| `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg added for video previews (as in Nextcloud All-in-One); starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 13 → 0. More critical/high **without a fix** than the official image, from the FFmpeg it adds: see [its limits](images/nextcloud/VULNERABILITIES.md#limits) |
+| `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg 9.1 for video previews (as in Nextcloud All-in-One), built from source with only what previews use instead of Alpine's; starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 13 → 0 |
 | `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 12 → 0 |
 | `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; one FFmpeg 9.1 (shared build) instead of Frigate's 8.1.1 and the 5.1 inside opencv's wheels; opencv 4.14 built against it; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.3`: 301 → 3, all not affected (transformers, documented). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0. **Still has critical and high vulnerabilities without a fix** from Frigate's Debian 12 base: see [its limits](images/frigate/VULNERABILITIES.md#limits) |
 
@@ -21,8 +21,9 @@ with their limits.
 
 **What scanners don't see.** Syft recognises FFmpeg by the text `FFmpeg version 9.1` that release builds carry.
 Builds made from git, such as BtbN's that Frigate uses, say `FFmpeg version n9.1-10-g918444b930` instead, so neither
-the official image's FFmpeg 8.1.1 nor ours (`/usr/lib/ffmpeg/8.0`, programs and libraries) appears in an SBOM. The frigate
-image names its FFmpeg version in the label `org.hardenlab.ffmpeg` (its test checks the binary against it), and our
+the official image's FFmpeg 8.1.1 nor ours (`/usr/lib/ffmpeg/8.0`, programs and libraries) appears in an SBOM; nor
+does the FFmpeg 9.1 that nextcloud builds into its programs, though it carries that text. Both images name their
+FFmpeg version in the label `org.hardenlab.ffmpeg` (their tests check the binary against it), and our
 scan adds FFmpeg to the SBOM from that label, with the same purl and CPE Syft's own classifier would give it
 (`scripts/residuals.py ffmpeg`): Grype then matches it like any other package, and a new FFmpeg advisory shows up in
 the report. If you scan the image yourself with Syft and Grype, do the same, or check the label's version by hand.
@@ -59,7 +60,10 @@ They are drop-in replacements, except that **nothing runs as root** (frigate apa
   created it, except the lock file of the official entrypoint: when switching, run once
   `chown 82:82 /var/www/html/nextcloud-init-sync.lock` in the volume. Run `occ` and `cron.php` with
   `docker exec -u www-data`. No PHP settings are added: mount your `.ini` into `/usr/local/etc/php/conf.d/` and pool
-  settings into `/usr/local/etc/php-fpm.d/`. A major upgrade is still one major version at a time.
+  settings into `/usr/local/etc/php-fpm.d/`. A major upgrade is still one major version at a time. FFmpeg (in
+  `/usr/local/bin`, found by Nextcloud) is built here for video previews: local files only, the common containers
+  and video codecs, HDR tone-mapped; enable the `OC\Preview\Movie` provider to use it. Other uses of FFmpeg (or a
+  video in a format left out) are not covered: the formats are in [its report](images/nextcloud/VULNERABILITIES.md#limits).
 - **imaginary** (tags are the commit, a 12-character prefix: h2non/imaginary publishes no releases, this follows
   the commit Nextcloud AIO pins): set `IMAGINARY_SECRET`, the same key as in Nextcloud's `preview_imaginary_key`;
   without it the container doesn't start. Listens on 9000, as `nobody`, with AIO's limits.

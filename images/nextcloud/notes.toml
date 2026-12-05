@@ -10,28 +10,22 @@
 
 # Shown at the top of VULNERABILITIES.md: what is left that this lab can't fix, and why.
 limits = """
-**This image lists more vulnerabilities than the official one, and that is the price of FFmpeg.** Everything
-with a fix is fixed: the reported ones go to 0 (see the table). What is left has no fixed
-Alpine package yet, and most of it comes with FFmpeg, which this image adds for video previews (as Nextcloud
-All-in-One does) and the official image doesn't have: FFmpeg itself, and libraries it pulls in such as ALSA.
-The official image makes no video previews, so it doesn't carry them.
+**FFmpeg is built here, and kept up to date here.** Nextcloud makes video previews with FFmpeg (as in Nextcloud
+All-in-One; the official image has none). Alpine's FFmpeg trailed the fixed release and brought 71 packages
+Nextcloud never uses, with their own vulnerabilities: this image builds FFmpeg from the release source instead,
+with only what the movie preview provider runs, local files only. Its updates are this lab's job, not Alpine's: a
+new FFmpeg advisory shows in the report (the label `org.hardenlab.ffmpeg` names the version for scanners), and the
+version is raised in the Dockerfile.
 
-FFmpeg runs only if Nextcloud's movie preview provider is enabled (`OC\\Preview\\Movie` in
-`enabledPreviewProviders`, off by default), and then on the video files people upload. It matters if people you
-don't trust can upload videos. If you don't want video previews, the official image doesn't have this exposure
-(but keeps the reported vulnerabilities this image fixes); when Alpine ships a fixed FFmpeg, the next build of
-this image takes it.
+Previews are made for MP4/MOV/3GP, Matroska/WebM, AVI, MPEG-TS/PS, WMV/ASF, FLV and Ogg files with H.264, HEVC,
+VP8, VP9, AV1, MPEG-1/2/4, WMV/VC-1, H.263, Motion JPEG, Theora or ProRes video, HDR included (tone-mapped). A
+video in another format gets no preview; it is stored, opened and downloaded as usual.
 
-The rest (ImageMagick advisories from 2014 and 2017 that match every release, SQLite, GLib, cJSON, CUPS
-libraries, two Nextcloud apps mistaken for npm packages) is listed below with a note on when it matters.
+What is left has no fix yet: ImageMagick advisories from 2014 and 2017 that match every release, SQLite, GLib,
+CUPS libraries, and two Nextcloud apps mistaken for npm packages, each listed below with a note on when it
+matters.
 """
 
-
-[[note]]
-vulnerabilities = ["*"]
-packages = ["alsa-lib"]
-version = "1.2.15.3-r0"
-note = "Double free when ALSA parses a malicious configuration file. The library comes in with FFmpeg; there is no sound device or ALSA configuration in the container. No fixed Alpine package yet."
 
 [[note]]
 vulnerabilities = ["CVE-2025-60876"]
@@ -40,22 +34,10 @@ version = "1.37.0-r32"
 note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
 
 [[note]]
-vulnerabilities = ["*"]
-packages = ["cjson"]
-version = "1.7.19-r1"
-note = "cJSON, pulled in by Alpine libraries: the overflow affects 32-bit platforms only, the recursion only applications applying untrusted JSON Patch documents. No fixed Alpine package yet."
-
-[[note]]
 vulnerabilities = ["CVE-2018-6553"]
 packages = ["cups-libs"]
 version = "2.4.19-r1"
 note = "About the AppArmor profile of Ubuntu's CUPS packages: does not apply here (Alpine, no AppArmor, no CUPS daemon: only the client library pulled in by other libraries)."
-
-[[note]]
-vulnerabilities = ["*"]
-packages = ["ffmpeg", "ffmpeg-libavcodec", "ffmpeg-libavdevice", "ffmpeg-libavfilter", "ffmpeg-libavformat", "ffmpeg-libavutil", "ffmpeg-libswresample", "ffmpeg-libswscale"]
-version = "8.1.4-r0"
-note = "FFmpeg from Alpine; the advisories cover FFmpeg up to 9.0.2, with no fixed release yet. Nextcloud uses it only to make previews of video files (the movie preview provider): it matters if people who can upload files are not trusted. If they aren't, leave the movie provider out of enabledPreviewProviders. Goes away with an Alpine FFmpeg update."
 
 [[note]]
 vulnerabilities = ["CVE-2026-58016"]
