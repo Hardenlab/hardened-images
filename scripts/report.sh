@@ -32,7 +32,9 @@ for version in $(grep -v '^#' "$DIR/versions"); do
   if [ -n "$base" ]; then
     echo "== official $base" >&2
     docker pull -q "$base" >/dev/null
-    "$LAB/scripts/scan.sh" "$base" "$DIR/residuals.toml" "$out/base" >/dev/null 2>&1 || true
+    # scanned with our image's distribution label, if any, so the two are matched against the same data
+    GRYPE_DISTRO=$(label org.hardenlab.grype-distro) \
+      "$LAB/scripts/scan.sh" "$base" "$DIR/residuals.toml" "$out/base" >/dev/null 2>&1 || true
   fi
   printf '{"version": "%s", "image": "%s", "digest": "%s", "base": "%s", "date": "%s", "syft": "%s"}\n' \
     "$version" "$REPO:${tag:-$version}" "$digest" "$base" "$(date -u +%F)" "${SYFT_IMAGE##*:v}" > "$out/meta.json"

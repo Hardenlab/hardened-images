@@ -10,14 +10,15 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 10 → 0 |
 | `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg added for video previews (as in Nextcloud All-in-One); starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 25 (KEV and high/critical with a fix) → 0 |
 | `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 19 → 0 |
+| `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them; unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.3`: 304 (38 critical) → 38, all documented residuals (FFmpeg inside opencv, transformers) |
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
-fixed version. None of the images has residual vulnerabilities today (see below).
+fixed version. Only frigate has residual vulnerabilities today (see below).
 
 What is left in each image, at every severity and with notes on where it comes from and when it matters:
 [caddy](images/caddy/VULNERABILITIES.md), [postgres](images/postgres/VULNERABILITIES.md),
 [redis](images/redis/VULNERABILITIES.md), [nextcloud](images/nextcloud/VULNERABILITIES.md),
-[imaginary](images/imaginary/VULNERABILITIES.md). Most of what is left has no fix anywhere yet (FFmpeg, SQLite and
+[imaginary](images/imaginary/VULNERABILITIES.md), [frigate](images/frigate/VULNERABILITIES.md). Most of what is left has no fix anywhere yet (FFmpeg, SQLite and
 other Alpine packages, at the latest Alpine release) and is listed with a note on when it matters.
 
 ## Tags
@@ -31,7 +32,7 @@ version checker can tell when a newer upstream release is out.
 
 ## Using them
 
-They are drop-in replacements, except that **nothing runs as root**:
+They are drop-in replacements, except that **nothing runs as root** (frigate apart, see below):
 
 - **postgres:** an existing data directory must belong to uid 70 (it already does if the official image created
   it). The usual `POSTGRES_*` variables and `/docker-entrypoint-initdb.d` work as before.
@@ -49,6 +50,13 @@ They are drop-in replacements, except that **nothing runs as root**:
 - **imaginary** (tags are the commit, a 12-character prefix: h2non/imaginary publishes no releases, this follows
   the commit Nextcloud AIO pins): set `IMAGINARY_SECRET`, the same key as in Nextcloud's `preview_imaginary_key`;
   without it the container doesn't start. Listens on 9000, as `nobody`, with AIO's limits.
+- **frigate:** the official image with fewer vulnerabilities; same configuration, volumes and devices. It still
+  runs as root, as the official one does (its s6 supervisor and the hardware access need it). Removed: FFmpeg 5.0
+  and 7.0 (only the default 8.0 is left, so `ffmpeg.path` can't select another bundled version) and audio
+  transcription (faster-whisper and PyAV); everything else works as in the official image. Its `/etc/os-release`
+  says Debian 13 while the packages are Debian 12's, so the label `org.hardenlab.grype-distro=debian:12` tells
+  scanners the right distribution (`scripts/scan.sh` applies it; with Grype alone, scan an SBOM whose distribution
+  you set). The residuals and when they matter are in [its report](images/frigate/VULNERABILITIES.md).
 
 ## Residual vulnerabilities
 
@@ -58,7 +66,8 @@ if it is a known exploited vulnerability ([CISA KEV](https://www.cisa.gov/known-
 of any severity, or a high/critical one whose package already has a fix.
 
 Every reported finding must be **fixed** in the image or **documented** as a residual, otherwise the build fails.
-A residual is a finding this repository can't fix yet: no upstream fix, or a fix announced but not released. It
+A residual is a finding this repository can't fix yet: no upstream fix, a fix announced but not released, or a
+fixed release the application can't use yet (e.g. it needs a dependency the application doesn't support). It
 does not stop the image from being published, because the previous build would carry it too; whether it matters
 depends on how the image is used, and that decision belongs to whoever runs it. So each residual says, in
 `images/<name>/residuals.toml`:
@@ -66,6 +75,9 @@ depends on how the image is used, and that decision belongs to whoever runs it. 
 - why it is still there, and when to review it;
 - **when it matters**: e.g. *"only if the application passes untrusted input to libexample's X parser"*;
 - **how to check** whether your workload is in that case. If it isn't, the finding doesn't apply to you.
+
+Several findings of the same package version with the same explanation can share one entry
+(`vulnerabilities = [...]`); the OpenVEX document still has one statement each.
 
 Status `not_affected` (with an [OpenVEX justification](https://github.com/openvex/spec/blob/main/OPENVEX-SPEC.md))
 is only for findings that don't apply to anyone, e.g. code reachable only in a mode the image can't run in.

@@ -1,0 +1,124 @@
+# Notes on findings that are not reported (no fix and not known exploited, or below high), shown in
+# VULNERABILITIES.md next to the finding: where it comes from, why it can't be fixed here, what would fix it.
+# Each note applies only to that exact package version. Changing this file doesn't trigger a build.
+#
+# [[note]]
+# vulnerability = "GHSA-xxxx-xxxx-xxxx"          # or vulnerabilities = ["CVE-...", "CVE-..."], or ["*"] for all
+# package = "github.com/example/lib"             # or packages = ["libfoo", "libfoo-dev"]
+# version = "v1.2.3"
+# note = "Comes from X; no fixed release yet."
+
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["curl", "libcurl4"]
+version = "7.88.1-10+deb12u15"
+note = "curl from Debian 12, which marks these advisories no-DSA or not fixed. They need libcurl to talk to a malicious server or proxy, or features such as FTP wildcards, HTTP/2 server push, Negotiate/Digest handles reused across hosts. In the image the curl command is used by the health check against 127.0.0.1; FFmpeg and go2rtc don't link libcurl. Goes away with a Debian update or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libc-bin", "libc-l10n", "libc6", "locales"]
+version = "2.41-12+deb13u4"
+note = "Frigate's official image installs glibc from Debian 13 on its Debian 12 base, so Grype matches it against Debian 12 data (label org.hardenlab.grype-distro). The critical one (CVE-2026-5450) needs a program to call scanf with %mc and an explicit width over 1024. No fixed Debian package yet: goes away with a glibc update in Frigate's base."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libglib2.0-0"]
+version = "2.74.6-2+deb12u9"
+note = "GLib from Debian 12 (pulled in by other libraries), marked no-DSA or not fixed. The critical one is in GDBus introspection XML parsing; there is no D-Bus in the container. Goes away with a Debian update or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libxml2"]
+version = "2.9.14+dfsg-1.3~deb12u6"
+note = "libxml2 from Debian 12, marked no-DSA or not fixed. The advisories need untrusted XML; Frigate and its configuration don't parse XML from outside (ONVIF responses come from the cameras you configure). Goes away with a Debian update or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libsqlite3-0"]
+version = "3.40.1-2+deb12u2"
+note = "SQLite from Debian 12, used by Frigate's own database. The advisories need an attacker able to run arbitrary SQL statements or to supply a crafted database file; Frigate runs only its own queries. Goes away with a Debian update or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libgssapi-krb5-2", "libk5crypto3", "libkrb5-3", "libkrb5support0"]
+version = "1.20.1-2+deb12u5"
+note = "MIT Kerberos libraries from Debian 12, pulled in by curl and other libraries; matters only where Kerberos authentication is used, which Frigate doesn't. No fixed Debian 12 package yet."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libpcap0.8"]
+version = "1.10.3-1"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["gzip"]
+version = "1.12-1"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["wget"]
+version = "1.21.3-1+deb12u1"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["bsdutils"]
+version = "1:2.38.1-5+deb12u3"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libacl1"]
+version = "2.3.1-3"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libblkid1", "libmount1", "libsmartcols1", "libuuid1", "mount", "util-linux", "util-linux-extra"]
+version = "2.38.1-5+deb12u3"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libexpat1"]
+version = "2.5.0-1+deb12u5"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libldap-2.5-0"]
+version = "2.5.13+dfsg-5"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libssl3", "openssl"]
+version = "3.0.22-1~deb12u2"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libpython3.11-minimal", "libpython3.11-stdlib", "python3.11", "python3.11-minimal"]
+version = "3.11.2-6+deb12u9"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libtasn1-6"]
+version = "4.19.0-2+deb12u1"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["perl-base"]
+version = "5.36.0-7+deb12u4"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libncurses6", "libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]
+version = "6.4-4"
+note = "Debian 12 packages of Frigate's base, with no fixed Debian 12 package (not fixed yet, or marked no-DSA by Debian). The image installs every update Debian 12 publishes at build time; these go away with later Debian updates or when Frigate moves to Debian 13."

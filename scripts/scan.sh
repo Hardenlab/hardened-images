@@ -22,6 +22,13 @@ docker save "$REF" -o "$work/image.tar"
 docker run --rm -q -e SYFT_CHECK_FOR_APP_UPDATE=false -v "$work:/work:ro" "$SYFT_IMAGE" \
   scan docker-archive:/work/image.tar -o syft-json -q > "$work/sbom.json"
 rm "$work/image.tar"
+# images whose /etc/os-release names the wrong distribution say the real one in this label (as the server-side scan);
+# GRYPE_DISTRO sets it for an image without the label (report.sh, for the official image ours replaces)
+distro=${GRYPE_DISTRO:-$(docker inspect --format '{{index .Config.Labels "org.hardenlab.grype-distro"}}' "$REF")}
+if [ -n "$distro" ]; then
+  docker run --rm -q -v "$work:/work" -v "$LAB/scripts/residuals.py:/in/residuals.py:ro" "$PYTHON_IMAGE" \
+    python -I /in/residuals.py distro /work/sbom.json "$distro" >&2
+fi
 docker run --rm -q -e GRYPE_CHECK_FOR_APP_UPDATE=false -e GRYPE_DB_CACHE_DIR=/grype-db \
   -v hardened-images-grype-db:/grype-db -v "$work:/work:ro" "$GRYPE_IMAGE" \
   sbom:/work/sbom.json -o json -q > "$work/grype.json"

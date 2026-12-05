@@ -9,6 +9,8 @@ image's residuals.toml (at build time) or in its published OpenVEX document (whe
         exit 1 if a reported finding is not documented
     residuals.py vex <grype.json> <residuals.toml> <repository> <digest>
         prints the OpenVEX document of the documented residuals found in this scan
+    residuals.py distro <sbom.json> <distro, e.g. debian:12>
+        rewrites the SBOM's distribution, for images whose /etc/os-release is wrong (label org.hardenlab.grype-distro)
     residuals.py report <name> <residuals.toml> <notes.toml> <scan dir>...
         prints images/<name>/VULNERABILITIES.md: every finding at any severity, one section per scan dir
         (made by scripts/report.sh: grype.json, base/grype.json, meta.json)
@@ -58,7 +60,14 @@ def reported(grype_json: Path) -> list[dict]:
 def load_residuals(path: Path) -> list[dict]:
     import tomllib
 
-    residuals = tomllib.loads(path.read_text()).get("residual", [])
+    residuals = []
+    for n, entry in enumerate(tomllib.loads(path.read_text()).get("residual", []), 1):
+        # one entry may list several ids of the same package version, with the same text: one residual each
+        ids = entry.get("vulnerabilities")
+        if ids is not None and ("vulnerability" in entry or not isinstance(ids, list) or not ids):
+            sys.exit(f"{path} residual #{n}: give either vulnerability or a non-empty vulnerabilities list")
+        group = {k: v for k, v in entry.items() if k != "vulnerabilities"}
+        residuals += [dict(group, vulnerability=i) for i in ids] if ids else [group]
     for n, r in enumerate(residuals, 1):
         where = f"{path} residual #{n} ({r.get('vulnerability', '?')})"
         missing = [f for f in FIELDS if not str(r.get(f, "")).strip()]
@@ -248,11 +257,31 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
     return 0
 
 
+#: Codenames for the distributions an image may declare in org.hardenlab.grype-distro.
+CODENAMES = {"debian:11": "bullseye", "debian:12": "bookworm", "debian:13": "trixie"}
+
+
+def set_distro(sbom_json: Path, distro: str) -> int:
+    """Grype matches packages against the data of the SBOM's distribution: set the real one."""
+    if distro not in CODENAMES:
+        sys.exit(f"unknown distro {distro!r}: one of {', '.join(CODENAMES)}")
+    name, _, version = distro.partition(":")
+    codename = CODENAMES[distro]
+    data = json.loads(sbom_json.read_text())
+    data["distro"] = {**data.get("distro", {}), "id": name, "versionID": version, "versionCodename": codename,
+                      "version": f"{version} ({codename})", "prettyName": f"{name} {version} (from label)"}
+    sbom_json.write_text(json.dumps(data))
+    print(f"distribution set to {distro} (label org.hardenlab.grype-distro)")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "check":
         return check(Path(argv[1]), Path(argv[2]))
     if len(argv) == 5 and argv[0] == "vex":
         return vex(Path(argv[1]), Path(argv[2]), argv[3], argv[4])
+    if len(argv) == 3 and argv[0] == "distro":
+        return set_distro(Path(argv[1]), argv[2])
     if len(argv) >= 5 and argv[0] == "report":
         return report(argv[1], Path(argv[2]), Path(argv[3]), [Path(a) for a in argv[4:]])
     print(__doc__, file=sys.stderr)
