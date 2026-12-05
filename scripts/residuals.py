@@ -11,6 +11,8 @@ image's residuals.toml (at build time) or in its published OpenVEX document (whe
         prints the OpenVEX document of the documented residuals found in this scan
     residuals.py distro <sbom.json> <distro, e.g. debian:12>
         rewrites the SBOM's distribution, for images whose /etc/os-release is wrong (label org.hardenlab.grype-distro)
+    residuals.py ffmpeg <sbom.json> <FFmpeg version, e.g. n9.1-10-g918444b930>
+        adds FFmpeg to the SBOM, for images whose FFmpeg Syft can't recognise (label org.hardenlab.ffmpeg)
     residuals.py report <name> <residuals.toml> <notes.toml> <scan dir>...
         prints images/<name>/VULNERABILITIES.md: every finding at any severity, one section per scan dir
         (made by scripts/report.sh: grype.json, base/grype.json, meta.json)
@@ -275,6 +277,32 @@ def set_distro(sbom_json: Path, distro: str) -> int:
     return 0
 
 
+def add_ffmpeg(sbom_json: Path, label: str) -> int:
+    """Syft recognises FFmpeg by "FFmpeg version X.Y[.Z]", what release builds say. Builds from git (BtbN's, which
+    Frigate uses) say "FFmpeg version nX.Y-<commits>-g<hash>" and are missed. The label names the version: add FFmpeg
+    as Syft's own classifier would (same purl and CPE), with the release the build comes from."""
+    import re
+
+    found = re.fullmatch(r"n?(\d+\.\d+(?:\.\d+)?)(?:-.*)?", label)
+    if not found:
+        sys.exit(f"FFmpeg version {label!r} not understood (expected e.g. n9.1-10-g918444b930 or 9.1)")
+    version = found.group(1)
+    data = json.loads(sbom_json.read_text())
+    if any(a.get("name") == "ffmpeg" and a.get("version") == version for a in data.get("artifacts", [])):
+        print(f"FFmpeg {version} already in the SBOM")
+        return 0
+    where = {"path": "/", "accessPath": f"label org.hardenlab.ffmpeg={label}", "annotations": {"evidence": "primary"}}
+    data.setdefault("artifacts", []).append({
+        "id": f"hardenlab-ffmpeg-{version}", "name": "ffmpeg", "version": version, "type": "binary",
+        "foundBy": "org.hardenlab.ffmpeg label", "locations": [where], "licenses": [], "language": "",
+        "cpes": [{"cpe": f"cpe:2.3:a:ffmpeg:ffmpeg:{version}:*:*:*:*:*:*:*", "source": "nvd-cpe-dictionary"}],
+        "purl": f"pkg:generic/ffmpeg@{version}",
+    })
+    sbom_json.write_text(json.dumps(data))
+    print(f"FFmpeg {version} added to the SBOM (label org.hardenlab.ffmpeg={label})")
+    return 0
+
+
 def main(argv: list[str]) -> int:
     if len(argv) == 3 and argv[0] == "check":
         return check(Path(argv[1]), Path(argv[2]))
@@ -282,6 +310,8 @@ def main(argv: list[str]) -> int:
         return vex(Path(argv[1]), Path(argv[2]), argv[3], argv[4])
     if len(argv) == 3 and argv[0] == "distro":
         return set_distro(Path(argv[1]), argv[2])
+    if len(argv) == 3 and argv[0] == "ffmpeg":
+        return add_ffmpeg(Path(argv[1]), argv[2])
     if len(argv) >= 5 and argv[0] == "report":
         return report(argv[1], Path(argv[2]), Path(argv[3]), [Path(a) for a in argv[4:]])
     print(__doc__, file=sys.stderr)

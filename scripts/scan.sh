@@ -29,6 +29,12 @@ if [ -n "$distro" ]; then
   docker run --rm -q -v "$work:/work" -v "$LAB/scripts/residuals.py:/in/residuals.py:ro" "$PYTHON_IMAGE" \
     python -I /in/residuals.py distro /work/sbom.json "$distro" >&2
 fi
+# images whose FFmpeg Syft can't recognise (builds from git) name its version in this label (as the server-side scan)
+ffmpeg=$(docker inspect --format '{{index .Config.Labels "org.hardenlab.ffmpeg"}}' "$REF")
+if [ -n "$ffmpeg" ]; then
+  docker run --rm -q -v "$work:/work" -v "$LAB/scripts/residuals.py:/in/residuals.py:ro" "$PYTHON_IMAGE" \
+    python -I /in/residuals.py ffmpeg /work/sbom.json "$ffmpeg" >&2
+fi
 docker run --rm -q -e GRYPE_CHECK_FOR_APP_UPDATE=false -e GRYPE_DB_CACHE_DIR=/grype-db \
   -v hardened-images-grype-db:/grype-db -v "$work:/work:ro" "$GRYPE_IMAGE" \
   sbom:/work/sbom.json -o json -q > "$work/grype.json"

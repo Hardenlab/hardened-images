@@ -17,9 +17,12 @@ fixed version. Only frigate has residual vulnerabilities today (see below).
 
 **What scanners don't see.** Syft recognises FFmpeg by the text `FFmpeg version 9.1` that release builds carry.
 Builds made from git, such as BtbN's that Frigate uses, say `FFmpeg version n9.1-10-g918444b930` instead, so neither
-the official image's FFmpeg 8.1.1 nor ours (`/usr/lib/ffmpeg/8.0`, programs and libraries) appears in an SBOM. The counts
-above for it come from matching its version against the same Grype data. The frigate image names its FFmpeg
-version in the label `org.hardenlab.ffmpeg`, and its test checks the binary against it.
+the official image's FFmpeg 8.1.1 nor ours (`/usr/lib/ffmpeg/8.0`, programs and libraries) appears in an SBOM. The frigate
+image names its FFmpeg version in the label `org.hardenlab.ffmpeg` (its test checks the binary against it), and our
+scan adds FFmpeg to the SBOM from that label, with the same purl and CPE Syft's own classifier would give it
+(`scripts/residuals.py ffmpeg`): Grype then matches it like any other package, and a new FFmpeg advisory shows up in
+the report. If you scan the image yourself with Syft and Grype, do the same, or check the label's version by hand.
+The count above for the official image comes from the same step on its FFmpeg 8.1.1.
 
 What is left in each image, at every severity and with notes on where it comes from and when it matters:
 [caddy](images/caddy/VULNERABILITIES.md), [postgres](images/postgres/VULNERABILITIES.md),
