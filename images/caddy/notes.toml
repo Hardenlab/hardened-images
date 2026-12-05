@@ -25,27 +25,3 @@ vulnerability = "CVE-2025-60876"
 package = "ssl_client"
 version = "1.37.0-r32"
 note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
-
-[[note]]
-vulnerability = "GHSA-mgcc-cww5-fp2q"
-package = "github.com/go-jose/go-jose/v3"
-version = "v3.0.5"
-note = "Denial of service when parsing JWKs with RSA keys. go-jose v3 (no fix: fixed only in v4) comes from go.step.sm/crypto (smallstep), used by Caddy's PKI and ACME server modules. Fixed in the next build: raise-modules.txt moves smallstep to go-jose v4, with the same unreleased smallstep/certificates commit Caddy's master uses; test.sh checks tls internal and acme_server."
-
-[[note]]
-vulnerability = "GHSA-4w3g-jfj2-cw2q"
-package = "github.com/go-jose/go-jose/v3"
-version = "v3.0.5"
-note = "Panic when decrypting CBC-HMAC content from untrusted input. Same origin as GHSA-mgcc-cww5-fp2q above, fixed in the next build."
-
-[[note]]
-vulnerability = "GHSA-vvm8-gf78-28g4"
-package = "github.com/go-jose/go-jose/v3"
-version = "v3.0.5"
-note = "Crash on deeply nested untrusted JSON. Same origin as GHSA-mgcc-cww5-fp2q above, fixed in the next build."
-
-[[note]]
-vulnerability = "GHSA-q7gw-24fr-5p69"
-package = "go.opentelemetry.io/otel/sdk/log"
-version = "v0.22.0"
-note = "Attribute length limit bypass in OpenTelemetry logs. The fixed module (v1.47.0+) was released on 2026-12-03 and is already in raise-modules.txt: fixed in the next build."

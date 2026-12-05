@@ -4,9 +4,9 @@ Every known vulnerability of the published `postgres` images, at any severity, g
 
 **Reported** findings (known exploited at any severity, or high/critical with a fix) are fixed or documented as residuals (`residuals.toml`, published with the image as signed OpenVEX). The others are listed for completeness; notes on them come from `notes.toml`.
 
-## 18.7: `ghcr.io/hardenlab/postgres:18.7-20261205`
+## 18.7: `ghcr.io/hardenlab/postgres:18.7-20261205-2`
 
-Digest `sha256:d102092f86d5d0ba4edb6d3168a6c251228a892b838c8ae7a112da6116e012c1`.
+Digest `sha256:c645b1630c042135efc22181e8c07ca4a8f3eb1105afd301d719983541537a2b`.
 
 | | Critical | High | Medium | Low | Negligible | Unknown | Reported |
 |---|---|---|---|---|---|---|---|
@@ -19,9 +19,9 @@ Digest `sha256:d102092f86d5d0ba4edb6d3168a6c251228a892b838c8ae7a112da6116e012c1`
 | Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox-binsh` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
 | Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `ssl_client` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
 
-## 19.0: `ghcr.io/hardenlab/postgres:19.0-20261205`
+## 19.0: `ghcr.io/hardenlab/postgres:19.0-20261205-3`
 
-Digest `sha256:db132b10223b5560dfc90c292b9f55970eadff0f3f3c164b4201d39dcbfd78ad`.
+Digest `sha256:0e531f9a99061b9f4b9008406a2b82a78c94355268aa2697eac7c888e1a4138d`.
 
 | | Critical | High | Medium | Low | Negligible | Unknown | Reported |
 |---|---|---|---|---|---|---|---|

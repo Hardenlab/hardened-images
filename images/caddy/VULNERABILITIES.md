@@ -4,21 +4,17 @@ Every known vulnerability of the published `caddy` images, at any severity, gene
 
 **Reported** findings (known exploited at any severity, or high/critical with a fix) are fixed or documented as residuals (`residuals.toml`, published with the image as signed OpenVEX). The others are listed for completeness; notes on them come from `notes.toml`.
 
-## 2.11.9: `ghcr.io/hardenlab/caddy:2.11.9-20261205`
+## 2.11.9: `ghcr.io/hardenlab/caddy:2.11.9-20261205-2`
 
-Digest `sha256:f627f2f22c5e71aee4e7eb3a43c8e94daecedfb8a4a5c7c061167a90753ce590`.
+Digest `sha256:32fa2026e2505072098f049c1495f97d2aeb4411f264f563e38914c0a38abc0a`.
 
 | | Critical | High | Medium | Low | Negligible | Unknown | Reported |
 |---|---|---|---|---|---|---|---|
 | official `docker.io/library/caddy:2.11.9-alpine` | 1 | 24 | 19 | 0 | 0 | 3 | 24 |
-| **this image** | 0 | 1 | 6 | 0 | 0 | 0 | 0 |
+| **this image** | 0 | 0 | 3 | 0 | 0 | 0 | 0 |
 
 | Severity | Vulnerability | Package | Version | Fix | Status and notes |
 |---|---|---|---|---|---|
-| High | [GHSA-mgcc-cww5-fp2q](https://github.com/advisories/GHSA-mgcc-cww5-fp2q) | `github.com/go-jose/go-jose/v3` | v3.0.5 | none | Denial of service when parsing JWKs with RSA keys. go-jose v3 (no fix: fixed only in v4) comes from go.step.sm/crypto (smallstep), used by Caddy's PKI and ACME server modules. Fixed in the next build: raise-modules.txt moves smallstep to go-jose v4, with the same unreleased smallstep/certificates commit Caddy's master uses; test.sh checks tls internal and acme_server. |
 | Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
 | Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `busybox-binsh` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
 | Medium | [CVE-2025-60876](https://nvd.nist.gov/vuln/detail/CVE-2025-60876) | `ssl_client` | 1.37.0-r32 | none known | BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update. |
-| Medium | [GHSA-4w3g-jfj2-cw2q](https://github.com/advisories/GHSA-4w3g-jfj2-cw2q) | `github.com/go-jose/go-jose/v3` | v3.0.5 | none | Panic when decrypting CBC-HMAC content from untrusted input. Same origin as GHSA-mgcc-cww5-fp2q above, fixed in the next build. |
-| Medium | [GHSA-q7gw-24fr-5p69](https://github.com/advisories/GHSA-q7gw-24fr-5p69) | `go.opentelemetry.io/otel/sdk/log` | v0.22.0 | 1.47.0 | Attribute length limit bypass in OpenTelemetry logs. The fixed module (v1.47.0+) was released on 2026-12-03 and is already in raise-modules.txt: fixed in the next build. |
-| Medium | [GHSA-vvm8-gf78-28g4](https://github.com/advisories/GHSA-vvm8-gf78-28g4) | `github.com/go-jose/go-jose/v3` | v3.0.5 | none | Crash on deeply nested untrusted JSON. Same origin as GHSA-mgcc-cww5-fp2q above, fixed in the next build. |

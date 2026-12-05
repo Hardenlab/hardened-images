@@ -4,9 +4,9 @@ Every known vulnerability of the published `redis` images, at any severity, gene
 
 **Reported** findings (known exploited at any severity, or high/critical with a fix) are fixed or documented as residuals (`residuals.toml`, published with the image as signed OpenVEX). The others are listed for completeness; notes on them come from `notes.toml`.
 
-## 8.12: `ghcr.io/hardenlab/redis:8.12-20261205`
+## 8.12: `ghcr.io/hardenlab/redis:8.12-20261205-2`
 
-Digest `sha256:82871cf5299337498b5ff492c435e4c1b36d3ee844c2831a04a798b7ea54e0cf`.
+Digest `sha256:3cc1f8844ebfc8c4784965fd567400a1145b1c0107e98c3c63ae236429441ce6`.
 
 | | Critical | High | Medium | Low | Negligible | Unknown | Reported |
 |---|---|---|---|---|---|---|---|
