@@ -1,0 +1,3 @@
+# Grype settings shared by scripts/build.sh and the workflow. Exceptions go under `ignore`, each tied to the exact
+# package version with its reason as a comment; none so far.
+ignore: []

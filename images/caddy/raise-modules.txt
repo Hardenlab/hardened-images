@@ -1,0 +1,9 @@
+# Go modules raised above the version Caddy picks, because Grype finds vulnerabilities already fixed in them.
+# One per line: module@version (or @latest) and the reason. Drop a line once a new Caddy release includes it.
+# Never upgrade everything (go get -u): some libraries (quic-go, smallstep) change their API and Caddy stops building.
+golang.org/x/net@latest              # GO-2026-6860 (high), GO-2026-6866: fixed in v0.62.0
+github.com/klauspost/compress@latest # GO-2026-6865 (high): fixed in v1.20.2
+golang.org/x/crypto@latest           # GO-2026-5932: fixed after v0.57.0
+go.opentelemetry.io/otel@latest          # GO-2026-6975, GHSA-q7gw-24fr-5p69 (medium): fixed in v1.47.0
+go.opentelemetry.io/otel/sdk@latest      # GHSA-q7gw-24fr-5p69 (medium)
+go.opentelemetry.io/otel/trace@latest    # GHSA-q7gw-24fr-5p69 (medium)
