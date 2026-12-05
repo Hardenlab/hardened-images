@@ -112,3 +112,5 @@ jobs:
           subject-name: ${{ steps.tag.outputs.repo }}
           subject-digest: ${{ steps.push.outputs.digest }}
           push-to-registry: true
+          # the attestation is pushed next to the image; GitHub's separate artifact metadata store isn't used
+          create-storage-record: false
