@@ -8,13 +8,17 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/caddy` | Caddy source, `alpine` | Compiled from source with patched Go dependencies (`images/caddy/raise-modules.txt`) and the latest Go patch release; only the binary, CA certificates and MIME types; uid 1000 | `caddy:2.11-alpine`: 13 (1 critical) → 0 |
 | `ghcr.io/hardenlab/postgres` | `postgres:<version>-alpine` | Alpine packages upgraded; `gosu` removed (an old Go binary holding most of the findings); starts as `postgres` (uid 70) | `postgres:18.7-alpine`: 52 (3 critical) → 0 |
 | `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 10 → 0 |
+| `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg added for video previews (as in Nextcloud All-in-One); starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 25 (KEV and high/critical with a fix) → 0 |
+| `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 19 → 0 |
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
 fixed version. None of the images has residual vulnerabilities today (see below).
 
 What is left in each image, at every severity and with notes on where it comes from and when it matters:
 [caddy](images/caddy/VULNERABILITIES.md), [postgres](images/postgres/VULNERABILITIES.md),
-[redis](images/redis/VULNERABILITIES.md).
+[redis](images/redis/VULNERABILITIES.md), [nextcloud](images/nextcloud/VULNERABILITIES.md),
+[imaginary](images/imaginary/VULNERABILITIES.md). Most of what is left has no fix anywhere yet (FFmpeg, SQLite and
+other Alpine packages, at the latest Alpine release) and is listed with a note on when it matters.
 
 ## Tags
 
@@ -36,6 +40,15 @@ They are drop-in replacements, except that **nothing runs as root**:
   `sysctls: {net.ipv4.ip_unprivileged_port_start: 80}` (its own network namespace only). Volumes for `/data` and
   `/config` must belong to uid 1000: when switching from the official image, run once
   `chown -R 1000:1000` on them (the local CA and certificates are kept).
+- **nextcloud** (tags are the Nextcloud version; the variant is always php-fpm on Alpine): php-fpm and the
+  entrypoint run as `www-data` (uid 82). The `/var/www/html` volume already belongs to uid 82 if the official image
+  created it, except the lock file of the official entrypoint: when switching, run once
+  `chown 82:82 /var/www/html/nextcloud-init-sync.lock` in the volume. Run `occ` and `cron.php` with
+  `docker exec -u www-data`. No PHP settings are added: mount your `.ini` into `/usr/local/etc/php/conf.d/` and pool
+  settings into `/usr/local/etc/php-fpm.d/`. A major upgrade is still one major version at a time.
+- **imaginary** (tags are the commit, a 12-character prefix: h2non/imaginary publishes no releases, this follows
+  the commit Nextcloud AIO pins): set `IMAGINARY_SECRET`, the same key as in Nextcloud's `preview_imaginary_key`;
+  without it the container doesn't start. Listens on 9000, as `nobody`, with AIO's limits.
 
 ## Residual vulnerabilities
 

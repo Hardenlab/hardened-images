@@ -1,0 +1,45 @@
+# Notes on findings that are not reported (no fix and not known exploited, or below high), shown in
+# VULNERABILITIES.md next to the finding: where it comes from, why it can't be fixed here, what would fix it.
+# Each note applies only to that exact package version. Changing this file doesn't trigger a build.
+#
+# [[note]]
+# vulnerability = "GHSA-xxxx-xxxx-xxxx"          # or vulnerabilities = ["CVE-...", "CVE-..."], or ["*"] for all
+# package = "github.com/example/lib"             # or packages = ["libfoo", "libfoo-dev"]
+# version = "v1.2.3"
+# note = "Comes from X; no fixed release yet."
+
+[[note]]
+vulnerabilities = ["CVE-2025-60876"]
+packages = ["busybox", "busybox-binsh", "ssl_client"]
+version = "1.37.0-r32"
+note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
+
+[[note]]
+vulnerabilities = ["CVE-2026-58016"]
+packages = ["glib"]
+version = "2.88.4-r0"
+note = "GLib's parser of D-Bus introspection XML; matters only to a process that parses untrusted D-Bus introspection data. There is no D-Bus in the container. No fixed Alpine package yet."
+
+[[note]]
+vulnerabilities = ["CVE-2014-9826", "CVE-2017-5506"]
+packages = ["imagemagick-libs"]
+version = "7.1.2.36-r0"
+note = "Old ImageMagick advisories (2014 and 2017, fixed in ImageMagick releases of that time) whose data has no version range, so they match every release. ImageMagick is here as libvips' loader for formats it can't read natively."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["openexr-libiex", "openexr-libilmthread", "openexr-libopenexr", "openexr-libopenexrcore"]
+version = "3.4.15-r0"
+note = "OpenEXR's HTJ2K decoder; matters if imaginary is asked to process EXR images from untrusted sources. No fixed Alpine package yet."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["sqlite-libs"]
+version = "3.53.4-r0"
+note = "SQLite from Alpine; the fixes are in 3.54.x, not yet in Alpine. Most are in the sqlite3 command-line shell or need an attacker-supplied database. Here it is a dependency of the image libraries: requests to imaginary carry images, not SQLite databases."
+
+[[note]]
+vulnerabilities = ["*"]
+package = "github.com/rs/cors"
+version = "v0.0.0-20170727213201-7af7a1e09ba3"
+note = "The pinned imaginary commit depends on an old rs/cors. It is used only when CORS is turned on (the -cors flag), which this image does not do."

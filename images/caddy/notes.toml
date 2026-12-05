@@ -3,8 +3,8 @@
 # Each note applies only to that exact package version. Changing this file doesn't trigger a build.
 #
 # [[note]]
-# vulnerability = "GHSA-xxxx-xxxx-xxxx"
-# package = "github.com/example/lib"
+# vulnerability = "GHSA-xxxx-xxxx-xxxx"          # or vulnerabilities = ["CVE-...", "CVE-..."], or ["*"] for all
+# package = "github.com/example/lib"             # or packages = ["libfoo", "libfoo-dev"]
 # version = "v1.2.3"
 # note = "Comes from X; no fixed release yet."
 

@@ -32,7 +32,6 @@ JUSTIFICATIONS = {
     "vulnerable_code_cannot_be_controlled_by_adversary",
     "inline_mitigations_already_exist",
 }
-NOTE_FIELDS = ("vulnerability", "package", "version", "note")
 SEVERITY_ORDER = ("Critical", "High", "Medium", "Low", "Negligible", "Unknown")
 FIELDS = ("vulnerability", "package", "version", "status", "why", "applies_when", "how_to_check", "review", "added")
 OPENVEX_CONTEXT = "https://openvex.dev/ns/v0.2.0"
@@ -160,17 +159,28 @@ def is_reported(f: dict) -> bool:
     return f["kev"] or (f["severity"] in REPORTED_SEVERITIES and f["fixed"])
 
 
-def load_notes(path: Path) -> dict:
+def load_notes(path: Path) -> list[dict]:
+    """Notes from notes.toml. Each note covers one version of one or more packages (package or packages) and one
+    or more vulnerabilities (vulnerability or vulnerabilities; "*" for all of them)."""
     import tomllib
 
     if not path.exists():
-        return {}
-    notes = tomllib.loads(path.read_text()).get("note", [])
-    for n, note in enumerate(notes, 1):
-        missing = [f for f in NOTE_FIELDS if not str(note.get(f, "")).strip()]
-        if missing:
-            sys.exit(f"{path} note #{n} ({note.get('vulnerability', '?')}): missing {', '.join(missing)}")
-    return {(n["vulnerability"], n["package"], n["version"]): n["note"] for n in notes}
+        return []
+    notes = []
+    for n, note in enumerate(tomllib.loads(path.read_text()).get("note", []), 1):
+        vulns = note.get("vulnerabilities") or ([note["vulnerability"]] if note.get("vulnerability") else [])
+        packages = note.get("packages") or ([note["package"]] if note.get("package") else [])
+        if not (vulns and packages and str(note.get("version", "")).strip() and str(note.get("note", "")).strip()):
+            sys.exit(f"{path} note #{n}: needs vulnerability(ies), package(s), version and note")
+        notes.append({"vulns": set(vulns), "packages": set(packages), "version": note["version"],
+                      "text": note["note"], "label": f"{','.join(sorted(vulns))} {','.join(sorted(packages))} "
+                                                   f"{note['version']}"})
+    return notes
+
+
+def notes_for(notes: list[dict], f: dict) -> list[dict]:
+    return [n for n in notes if f["package"] in n["packages"] and f["version"] == n["version"]
+            and ("*" in n["vulns"] or f["vulnerability"] in n["vulns"])]
 
 
 def counts(findings: list[dict]) -> str:
@@ -185,7 +195,7 @@ def cell(text: str) -> str:
 def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Path]) -> int:
     residuals = {(r["vulnerability"], r["package"], r["version"]): r for r in load_residuals(residuals_toml)}
     notes = load_notes(notes_toml)
-    used = set()
+    used: set[int] = set()
     first = json.loads((scan_dirs[0] / "grype.json").read_text())["descriptor"]
     built = first.get("db", {}).get("status", {}).get("built", "")[:10]
     meta0 = json.loads((scan_dirs[0] / "meta.json").read_text())
@@ -225,14 +235,15 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
                 else:
                     status.append(f"**Residual, {r['status'].replace('_', ' ')}.** {r['why']} When it matters: "
                                   f"{r['applies_when']} How to check: {r['how_to_check']} Review: {r['review']}")
-            if key in notes:
-                used.add(key)
-                status.append(notes[key])
+            for note in notes_for(notes, f):
+                used.add(id(note))
+                status.append(note["text"])
             vuln = f"[{f['vulnerability']}]({f['url']})" if f["url"].startswith("https://") else f["vulnerability"]
             out.append(f"| {f['severity']}{' (KEV)' if f['kev'] else ''} | {vuln} | `{f['package']}` | "
                        f"{f['version']} | {cell(f['fix'])} | {cell(' '.join(status))} |")
-    for key in sorted(set(notes) - used):
-        print(f"stale note {' '.join(key)}: no longer found, remove it from {notes_toml}", file=sys.stderr)
+    for note in notes:
+        if id(note) not in used:
+            print(f"stale note {note['label']}: no longer found, remove it from {notes_toml}", file=sys.stderr)
     print("\n".join(out))
     return 0
 
