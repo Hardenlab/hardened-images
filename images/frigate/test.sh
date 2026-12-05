@@ -1,8 +1,10 @@
 #!/bin/sh
 # Test with a camera: go2rtc serves an H.264 test pattern made by the image's FFmpeg (its virtual source; exec sources
-# are disabled by Frigate), Frigate reads it for detection (CPU detector) and recording. Usage: test.sh <image reference>. Checks:
+# are disabled by Frigate), Frigate reads it for detection (CPU detector) and recording.
+# Usage: test.sh <image reference>. Checks:
 #  1. FFmpeg is the version named by the label org.hardenlab.ffmpeg, with what Frigate needs from it (libwebp for
-#     export thumbnails, VAAPI and QSV for Intel GPUs);
+#     export thumbnails, VAAPI and QSV for Intel GPUs); opencv uses the same FFmpeg libraries, and every cv2 name in
+#     Frigate's code exists in the opencv built for the image;
 #  2. Frigate's API answers with the version of the official image this one replaces, and go2rtc answers;
 #  3. the camera runs (camera and process fps above 0) and recording segments are written (opencv and FFmpeg read
 #     them back);
@@ -53,6 +55,32 @@ docker exec "$name" $ff -version | head -1 | grep -qF "ffmpeg version $FFMPEG-" 
 docker exec "$name" $ff -hide_banner -encoders | grep -q libwebp || fail "FFmpeg without libwebp"
 for hw in vaapi qsv; do docker exec "$name" $ff -hide_banner -hwaccels | grep -qx "$hw" || fail "FFmpeg without $hw"; done
 echo "FFmpeg $FFMPEG with libwebp, VAAPI and QSV"
+out=$(docker exec -i "$name" python3 - 2>&1 <<'PY'
+import glob, re, subprocess
+import cv2
+lib = "/usr/lib/ffmpeg/8.0/lib/"
+linked = subprocess.run(["ldd", cv2.__file__], capture_output=True, text=True, check=True).stdout
+assert lib + "libavcodec.so" in linked and lib + "libavformat.so" in linked, "opencv not linked to the image's FFmpeg"
+info = cv2.getBuildInformation()
+assert re.search(r"FFMPEG:\s+YES", info), "opencv without FFmpeg"
+names = set()
+for f in glob.glob("/opt/frigate/frigate/**/*.py", recursive=True):
+    names |= set(re.findall(r"\bcv2\.([A-Za-z_]\w*(?:\.[A-Za-z_]\w*)?)", open(f, encoding="utf-8").read()))
+missing = []
+for n in sorted(names):
+    obj = cv2
+    for part in n.split("."):
+        if not hasattr(obj, part):
+            # a second component may be an attribute of an instance (e.g. cv2.VideoCapture.release): only the first must exist
+            if obj is cv2:
+                missing.append(n)
+            break
+        obj = getattr(obj, part)
+assert not missing, f"cv2 names used by Frigate missing in this opencv: {missing}"
+print(f"opencv {cv2.__version__} linked to the image's FFmpeg; {len(names)} cv2 names used by Frigate all present")
+PY
+) || { echo "$out" | tail -20 >&2; fail "opencv check failed"; }
+echo "$out"
 
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || fail "container stopped"; }
 wait_for "running && docker exec $name curl -fsS http://127.0.0.1:5000/api/version 2>/dev/null | grep -q '^$VERSION'" 180 \

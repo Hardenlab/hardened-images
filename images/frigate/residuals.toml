@@ -15,59 +15,6 @@
 # review = "When Alpine ships libexample 1.2.4."
 # added = "2026-12-05"
 
-# FFmpeg 5.1.6 bundled inside the opencv wheels (opencv_python_headless.libs, opencv_contrib_python.libs): not the
-# FFmpeg Frigate reads the cameras and records with (/usr/lib/ffmpeg/8.0, replaced here by a newer release).
-[[residual]]
-vulnerabilities = [
-  "CVE-2023-49502",
-  "CVE-2023-50008",
-  "CVE-2023-50010",
-  "CVE-2023-6605",
-  "CVE-2024-31582",
-  "CVE-2025-1594",
-  "CVE-2025-9951",
-  "CVE-2026-107695",
-  "CVE-2026-125203",
-  "CVE-2026-125209",
-  "CVE-2026-125267",
-  "CVE-2026-135706",
-  "CVE-2026-135709",
-  "CVE-2026-135722",
-  "CVE-2026-135723",
-  "CVE-2026-135725",
-  "CVE-2026-135734",
-  "CVE-2026-135736",
-  "CVE-2026-135737",
-  "CVE-2026-135738",
-  "CVE-2026-135740",
-  "CVE-2026-135742",
-  "CVE-2026-135743",
-  "CVE-2026-137907",
-  "CVE-2026-30754",
-  "CVE-2026-40962",
-  "CVE-2026-52296",
-  "CVE-2026-52297",
-  "CVE-2026-70628",
-  "CVE-2026-70632",
-  "CVE-2026-8461",
-  "CVE-2026-96611",
-]
-package = "ffmpeg"
-version = "5.1.6"
-status = "affected"
-why = """The libraries come inside the opencv 4.11 wheels Frigate 0.18 pins. No opencv wheel fixes them all: the \
-latest 4.x (4.14) bundles FFmpeg 8.1.2, still affected by most of these, and declares numpy 2 while Frigate 0.18 is \
-built on numpy 1.26."""
-applies_when = """When opencv opens media through its own FFmpeg (cv2.VideoCapture). Frigate 0.18 does it on every \
-recording segment it writes (to read its duration), on camera inputs that are not RTSP (files, HTTP, RTMP: RTSP \
-inputs are probed with ffprobe), and in debug replay. It matters if a camera or a non-RTSP input can send malicious \
-data: a camera's stream ends up in the recording segments opencv reads. Some of these advisories are in parts \
-opencv's FFmpeg doesn't include (libavfilter, encoders and muxers it never uses)."""
-how_to_check = """List the camera inputs in your Frigate config: non-RTSP inputs from sources you don't control are \
-the main exposure; RTSP cameras on a network you control matter only if a camera itself is compromised."""
-review = "With the next build of this image: opencv built without FFmpeg (Frigate then probes with ffprobe)."
-added = "2026-12-05"
-
 # transformers 4.57.6, the latest 4.x: it fixes the other advisories of the 4.45.2 Frigate ships. Their fixes are only
 # in 5.x, which needs PyTorch for the tokenizers Frigate loads (the Jina models' remote code).
 [[residual]]
