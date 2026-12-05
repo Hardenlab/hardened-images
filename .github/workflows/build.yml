@@ -9,7 +9,7 @@ name: build
 on:
   push:
     branches: [main]
-    paths: ["images/**"]
+    paths: ["images/**", "!images/**/*.md", "!images/**/notes.toml"]
   workflow_dispatch:
     inputs:
       image:

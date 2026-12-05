@@ -1,0 +1,51 @@
+# Notes on findings that are not reported (no fix and not known exploited, or below high), shown in
+# VULNERABILITIES.md next to the finding: where it comes from, why it can't be fixed here, what would fix it.
+# Each note applies only to that exact package version. Changing this file doesn't trigger a build.
+#
+# [[note]]
+# vulnerability = "GHSA-xxxx-xxxx-xxxx"
+# package = "github.com/example/lib"
+# version = "v1.2.3"
+# note = "Comes from X; no fixed release yet."
+
+[[note]]
+vulnerability = "CVE-2025-60876"
+package = "busybox"
+version = "1.37.0-r32"
+note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
+
+[[note]]
+vulnerability = "CVE-2025-60876"
+package = "busybox-binsh"
+version = "1.37.0-r32"
+note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
+
+[[note]]
+vulnerability = "CVE-2025-60876"
+package = "ssl_client"
+version = "1.37.0-r32"
+note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
+
+[[note]]
+vulnerability = "GHSA-mgcc-cww5-fp2q"
+package = "github.com/go-jose/go-jose/v3"
+version = "v3.0.5"
+note = "Denial of service when parsing JWKs with RSA keys. go-jose v3 comes from go.step.sm/crypto (smallstep), used by Caddy's PKI and ACME server modules: exposed to untrusted input mainly if you run Caddy's acme_server for untrusted clients. v3 will get no fix (fixed in v4); the newer go.step.sm/crypto uses v4 but needs a smallstep/certificates release that Caddy doesn't build with yet (tried on 2026-12-05). Goes away with a Caddy release that updates smallstep."
+
+[[note]]
+vulnerability = "GHSA-4w3g-jfj2-cw2q"
+package = "github.com/go-jose/go-jose/v3"
+version = "v3.0.5"
+note = "Panic when decrypting CBC-HMAC content from untrusted input. Same origin and outlook as GHSA-mgcc-cww5-fp2q above."
+
+[[note]]
+vulnerability = "GHSA-vvm8-gf78-28g4"
+package = "github.com/go-jose/go-jose/v3"
+version = "v3.0.5"
+note = "Crash on deeply nested untrusted JSON. Same origin and outlook as GHSA-mgcc-cww5-fp2q above."
+
+[[note]]
+vulnerability = "GHSA-q7gw-24fr-5p69"
+package = "go.opentelemetry.io/otel/sdk/log"
+version = "v0.22.0"
+note = "Attribute length limit bypass in OpenTelemetry logs. The fixed module (v1.47.0+) was released on 2026-12-03 and is already in raise-modules.txt: fixed in the next build."

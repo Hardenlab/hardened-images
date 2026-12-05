@@ -1,0 +1,33 @@
+# Notes on findings that are not reported (no fix and not known exploited, or below high), shown in
+# VULNERABILITIES.md next to the finding: where it comes from, why it can't be fixed here, what would fix it.
+# Each note applies only to that exact package version. Changing this file doesn't trigger a build.
+#
+# [[note]]
+# vulnerability = "GHSA-xxxx-xxxx-xxxx"
+# package = "github.com/example/lib"
+# version = "v1.2.3"
+# note = "Comes from X; no fixed release yet."
+
+[[note]]
+vulnerability = "CVE-2025-60876"
+package = "busybox"
+version = "1.37.0-r31"
+note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
+
+[[note]]
+vulnerability = "CVE-2025-60876"
+package = "busybox-binsh"
+version = "1.37.0-r31"
+note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
+
+[[note]]
+vulnerability = "CVE-2025-60876"
+package = "ssl_client"
+version = "1.37.0-r31"
+note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
+
+[[note]]
+vulnerability = "CVE-2025-49112"
+package = "redis"
+version = "8.12.1"
+note = "Low: integer underflow in setDeferredReply, reported for Valkey and matched to Redis's shared networking code. In Redis itself, so only a Redis release fixes it; no fixed version is listed in the vulnerability data yet."

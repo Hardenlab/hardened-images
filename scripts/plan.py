@@ -5,8 +5,9 @@ An image is a folder images/<name>/; its `versions` file lists the upstream vers
   plan.py all              every version of every image
   plan.py <name>           every version of one image
   plan.py --changed BEFORE only what a push changed: the versions added to a `versions` file, and every version of
-                           an image whose other files changed. Shared files (scripts, grype.yaml, the workflow)
-                           rebuild nothing by themselves: run the workflow by hand for that.
+                           an image whose other files changed. Shared files (scripts, the workflow) rebuild nothing
+                           by themselves: run the workflow by hand for that. Documentation (*.md, notes.toml)
+                           rebuilds nothing either.
 """
 
 import json
@@ -15,6 +16,10 @@ import sys
 from pathlib import Path
 
 IMAGES = Path("images")
+
+
+def is_documentation(file: str) -> bool:
+    return file.endswith(".md") or file == "notes.toml"
 
 
 def versions(name: str, ref: str | None = None) -> list[str]:
@@ -39,7 +44,9 @@ def changed(before: str) -> list[tuple[str, str]]:
     for path in diff.stdout.split():
         parts = path.split("/")
         if len(parts) >= 3 and parts[0] == IMAGES.name:
-            touched.setdefault(parts[1], set()).add("/".join(parts[2:]))
+            file = "/".join(parts[2:])
+            if not is_documentation(file):
+                touched.setdefault(parts[1], set()).add(file)
     chosen = []
     for name in names():
         files = touched.get(name, set())
