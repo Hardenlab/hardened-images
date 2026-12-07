@@ -11,7 +11,7 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg 9.1 for video previews (as in Nextcloud All-in-One), built from source with only what previews use instead of Alpine's; starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 13 → 0 |
 | `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 12 → 0 |
 | `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; one FFmpeg 9.1 (shared build) instead of Frigate's 8.1.1 and the 5.1 inside opencv's wheels; opencv 4.14 built against it; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.4`: 293 → 3, all not affected (transformers, documented). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0. **Still has critical and high vulnerabilities without a fix** from Frigate's Debian 12 base: see [its limits](images/frigate/VULNERABILITIES.md#limits) |
-| `ghcr.io/hardenlab/frigate-trixie` (**experiment**) | Frigate's sources at the release, built here on `debian:13` | Frigate built from source on Debian 13 with Python 3.13 and numpy 2 (the Debian 13 work of Frigate's maintainers, upstream PR 23961, applied to the release), then the same changes as `frigate`; MemryX left out (no Python 3.13 runtime). **Tested on one Intel N95 setup only**: see below | `frigate:0.18.4`: 293 → 3, the same 3 as `frigate` (transformers, not affected). No Debian 12 packages left; nginx with OpenSSL 3.5 (post-quantum key exchange). **Still has critical and high vulnerabilities without a fix** in Debian 13: see [its limits](images/frigate-trixie/VULNERABILITIES.md#limits) |
+| `ghcr.io/hardenlab/frigate-trixie` (**experiment**) | Frigate's sources at the release, built here on `debian:13` | Frigate built from source on Debian 13 with Python 3.13 and numpy 2 (the Debian 13 work of Frigate's maintainers, upstream PR 23961, applied to the release), then the same changes as `frigate`; MemryX left out (no Python 3.13 runtime); curl and wget removed (`http-get`, a few lines of Python, does the health checks). **Tested on one Intel N95 setup only**: see below | `frigate:0.18.4`: 293 → 3, the same 3 as `frigate` (transformers, not affected). No Debian 12 packages left; nginx with OpenSSL 3.5 (post-quantum key exchange). Without a fix: 2 critical and 37 high Debian findings, against 12 and 82 in `frigate`. **Still has critical and high vulnerabilities without a fix** in Debian 13: see [its limits](images/frigate-trixie/VULNERABILITIES.md#limits) |
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
 fixed version, and known exploited ones at any severity; one per vulnerability and source package (Grype lists
@@ -99,9 +99,13 @@ They are drop-in replacements, except that **nothing runs as root** (frigate and
   AMD/ROCm, Raspberry Pi, ARM, Intel NPU, semantic search, face and license plate recognition, generative AI,
   classification training. Not in the image: MemryX (its runtime has no Python 3.13 build) and audio
   transcription. What it gives over `frigate`: every package from Debian 13, under full security support (Debian
-  12 is on LTS only since June 2026), and OpenSSL 3.5, so port 8971 offers a hybrid post-quantum key exchange. It is
-  **not free of serious vulnerabilities** either: Debian 13 still has critical and high ones without a fix (most of
-  them in curl). If you try it, keep a copy of `frigate.db` and the `frigate` tag you ran before, to go back.
+  12 is on LTS only since June 2026), and OpenSSL 3.5, so port 8971 offers a hybrid post-quantum key exchange.
+  curl and wget are removed: nothing in Frigate needs them at run time except its health checks (Docker's and
+  go2rtc's) and, in the Home Assistant add-on, one request to the Supervisor; `http-get`, a few lines of Python's
+  urllib, does those, and the image's `HEALTHCHECK` is redefined with it. Anything else that calls `curl` inside
+  the container won't find it. It is **not free of serious vulnerabilities** either: Debian 13 still has critical
+  and high ones without a fix, in packages Frigate needs or in the base system, each with a note in the report.
+  If you try it, keep a copy of `frigate.db` and the `frigate` tag you ran before, to go back.
 
 ## Residual vulnerabilities
 

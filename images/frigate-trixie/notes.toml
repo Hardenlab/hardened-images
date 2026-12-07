@@ -16,7 +16,109 @@ removed when Frigate moves to Debian 13 itself or if it turns out not to hold up
 
 What it changes compared with [frigate](../frigate/VULNERABILITIES.md): every Debian package is Debian 13's,
 under full Debian security support (Debian 12 has been on LTS only since June 2026), and nginx uses OpenSSL 3.5
-(hybrid post-quantum key exchange on port 8971). **It is not free of serious vulnerabilities either**: Debian 13
-still has critical and high ones without a fix (most of them in curl, which Debian marks "won't fix"), counted in
-the table below with a note on when they matter.
+(hybrid post-quantum key exchange on port 8971). curl and wget are removed (they carried most of Debian 13's
+unfixed vulnerabilities; a small Python helper, `http-get`, does the health checks). **It is not free of serious
+vulnerabilities either**: Debian 13 still has critical and high ones without a fix in packages Frigate needs
+(Python, Expat, SQLite, libxml2 for nginx) or in the base system, counted in the table below, each with a note on
+when it matters.
 """
+
+# Debian 13 packages with critical or high vulnerabilities that Debian doesn't fix in its stable release (won't fix
+# or not fixed yet). Each is needed at run time: removing it would remove a Frigate function. When Debian fixes one,
+# the next build takes it.
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libexpat1"]
+version = "2.9.0-1~deb13u1"
+note = "Expat from Debian 13, the XML parser of Python's standard library (needed by Python). The advisories need untrusted XML; Frigate parses XML only in ONVIF replies from the cameras you configure."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libxml2"]
+version = "2.12.7+dfsg+really2.9.14-2.1+deb13u3"
+note = "libxml2 from Debian 13, linked by Frigate's nginx and by Mesa (AMD and Vulkan drivers). The advisories need untrusted XML documents (DTDs, XInclude, XPointer); nginx's configuration serves no XML transformation and Mesa reads only its own driver data."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libpython3.13-minimal", "libpython3.13-stdlib", "python3.13", "python3.13-minimal"]
+version = "3.13.5-2+deb13u5"
+note = "Python 3.13 from Debian 13, Frigate's interpreter. The critical one is in Python's TLS server with an SNI callback: Frigate doesn't terminate TLS in Python (nginx does). The others need untrusted HTML, XML or tar archives, or a TLS client without a host name; Frigate doesn't process those from outside."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libsqlite3-0"]
+version = "3.46.1-7+deb13u2"
+note = "SQLite from Debian 13, used by Frigate's database (through Python). The advisories are in FTS5 and the session extension and need an attacker able to run SQL or supply a crafted database file; Frigate runs only its own queries on its own file."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libblkid1", "liblastlog2-2", "libmount1", "libsmartcols1", "libuuid1", "mount", "util-linux"]
+version = "2.41.5-0+deb13u1"
+note = "util-linux from Debian 13 (part of the base system). The advisories are in mount, nsenter and fstab handling by local users; nothing in the container mounts file systems or enters namespaces."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["bsdutils"]
+version = "1:2.41.5-0+deb13u1"
+note = "util-linux from Debian 13 (part of the base system). The advisories are in mount, nsenter and fstab handling by local users; nothing in the container mounts file systems or enters namespaces."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["login"]
+version = "1:4.16.0-2+really2.41.5-0+deb13u1"
+note = "util-linux from Debian 13 (part of the base system). The advisories are in mount, nsenter and fstab handling by local users; nothing in the container mounts file systems or enters namespaces."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["gcc-14-base", "libatomic1", "libgcc-s1", "libgomp1", "libstdc++6"]
+version = "14.2.0-19"
+note = "The C and C++ runtime libraries from Debian 13 (part of the base system, used by every native program). The advisories need an application to pass attacker-sized inputs to specific libstdc++ functions."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["perl-base"]
+version = "5.40.1-6+deb13u1"
+note = "Perl from Debian 13 (essential: dpkg needs it). The advisories need untrusted POD documents or tar archives handled by Perl modules; nothing in the container does that."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libpcap0.8t64"]
+version = "1.10.5-2"
+note = "libpcap from Debian 13, used only by nethogs for the optional per-process network bandwidth stats. The advisories are in libpcap's BPF interpreter and need a crafted filter program; nethogs uses a fixed filter."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libacl1"]
+version = "2.3.2-2+b1"
+note = "libacl from Debian 13 (part of the base system). The advisories need a local attacker racing file operations of a privileged program on paths they control."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libncurses6", "libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]
+version = "6.5+20250216-2"
+note = "ncurses from Debian 13 (base system, Python and procps). The advisory is in the infocmp command-line tool, which nothing in the container runs."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libgssapi-krb5-2", "libk5crypto3", "libkrb5-3", "libkrb5support0"]
+version = "1.21.3-5+deb13u2"
+note = "Kerberos libraries from Debian 13, pulled in by lsof (through libtirpc). The advisory needs an authenticated Kerberos client talking to a Kerberos service; there is none in the container."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libc-bin", "libc-l10n", "libc6", "locales"]
+version = "2.41-12+deb13u5"
+note = "glibc from Debian 13 (part of the base system). The advisories need control of environment variables such as LANGUAGE in a privileged program; the container's environment is set by whoever runs it."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libx11-6", "libx11-data", "libx11-xcb1"]
+version = "2:1.8.12-1"
+note = "libX11 from Debian 13, pulled in by the Intel GPU tools (GPU stats), vainfo and Mesa. The advisories need a malicious X server; nothing in the container connects to one."
+
+[[note]]
+vulnerabilities = ["*"]
+packages = ["libxrender1"]
+version = "1:0.9.12-1"
+note = "libXrender from Debian 13, pulled in by the Intel GPU tools (GPU stats). The advisory needs a malicious X server; nothing in the container connects to one."

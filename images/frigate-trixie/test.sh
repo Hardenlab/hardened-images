@@ -3,7 +3,7 @@
 # are disabled by Frigate), Frigate reads it for detection (OpenVINO detector on the CPU, with the SSDLite model the
 # image ships: the GPU plugin can't be tested without an Intel GPU) and recording.
 # Usage: test.sh <image reference>. Checks:
-#  0. Debian 13, Python 3.13 and numpy 2;
+#  0. Debian 13, Python 3.13 and numpy 2; no curl or wget, and the health check (http-get in their place) passes;
 #  1. FFmpeg is the version named by the label org.hardenlab.ffmpeg, with what Frigate needs from it (libwebp for
 #     export thumbnails, VAAPI and QSV for Intel GPUs); opencv uses the same FFmpeg libraries, and every cv2 name in
 #     Frigate's code exists in the opencv built for the image;
@@ -98,20 +98,23 @@ PY
 echo "$out"
 
 running() { [ "$(docker inspect -f '{{.State.Running}}' "$name")" = true ] || fail "container stopped"; }
-wait_for "running && docker exec $name curl -fsS http://127.0.0.1:5000/api/version 2>/dev/null | grep -q '^$VERSION'" 180 \
+wait_for "running && docker exec $name http-get http://127.0.0.1:5000/api/version 2>/dev/null | grep -q '^$VERSION'" 180 \
   "Frigate API not answering $VERSION"
-docker exec "$name" curl -fsS -o /dev/null http://127.0.0.1:1984/api || fail "go2rtc not answering"
+docker exec "$name" http-get http://127.0.0.1:1984/api >/dev/null || fail "go2rtc not answering"
 echo "Frigate $VERSION and go2rtc answer"
+docker exec "$name" sh -c 'command -v curl || command -v wget' && fail "curl or wget in the image"
+wait_for "running && [ \"\$(docker inspect -f '{{.State.Health.Status}}' $name)\" = healthy ]" 60 "health check not passing"
+echo "no curl or wget; health check passing"
 
 # shellcheck disable=SC2016
-fps='docker exec '"$name"' curl -fsS http://127.0.0.1:5000/api/stats 2>/dev/null | docker exec -i '"$name"' python3 -c "
+fps='docker exec '"$name"' http-get http://127.0.0.1:5000/api/stats 2>/dev/null | docker exec -i '"$name"' python3 -c "
 import json, sys
 c = json.load(sys.stdin)[\"cameras\"][\"test\"]
 sys.exit(0 if c[\"camera_fps\"] > 0 and c[\"process_fps\"] > 0 else 1)"'
 wait_for "running && $fps" 120 "the test camera has no frames"
 echo "test camera running"
 # shellcheck disable=SC2016
-ov='docker exec '"$name"' curl -fsS http://127.0.0.1:5000/api/stats 2>/dev/null | docker exec -i '"$name"' python3 -c "
+ov='docker exec '"$name"' http-get http://127.0.0.1:5000/api/stats 2>/dev/null | docker exec -i '"$name"' python3 -c "
 import json, sys
 d = json.load(sys.stdin)[\"detectors\"][\"ov\"]
 sys.exit(0 if d[\"inference_speed\"] > 0 else 1)"'

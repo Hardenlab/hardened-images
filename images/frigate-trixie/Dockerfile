@@ -14,7 +14,9 @@
 #  5. Python packages with security fixes, within what Frigate accepts (pip check runs in the build); transformers
 #     4.57.6 plus a backported fix (patches/), as in images/frigate.
 #  6. Removed, unused by Frigate at run time: virtualenv; PyAV and faster-whisper (audio transcription does NOT work);
-#     FFmpeg 5.0 and 7.0.
+#     FFmpeg 5.0 and 7.0; curl and wget with the libraries only they used (their unfixed vulnerabilities were most of
+#     the image's). Frigate's scripts used curl for local health checks and, in the Home Assistant add-on, to ask the
+#     Supervisor for the WebRTC address: http-get (Python's urllib) does it, and the health check is redefined.
 # Not in this image (base.sh, patches/frigate/): MemryX (no Python 3.13 modules).
 ARG VERSION
 ARG BASE_IMAGE
@@ -124,6 +126,7 @@ COPY --from=ffmpeg /out/bin/ /usr/lib/ffmpeg/8.0/bin/
 COPY --from=ffmpeg /out/lib/ /usr/lib/ffmpeg/8.0/lib/
 COPY --from=opencv /opt/opencv/python/ /tmp/opencv/
 COPY patches/transformers-4.57.6-chat-template-path.patch /tmp/patches/
+COPY http-get /usr/local/bin/http-get
 ADD --checksum=sha256:129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973 \
     https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64 /usr/local/bin/yq
 # starlette >= 1.3.1 (a known exploited vulnerability) needs fastapi 0.134;
@@ -149,6 +152,12 @@ RUN chmod 755 /usr/local/bin/yq \
  && pip check \
  && if dpkg-query -W -f '${Package} ${Version}\n' | grep -E 'deb12|bpo12'; then echo "Debian 12 packages left" >&2; exit 1; fi \
  && rm -rf /usr/lib/ffmpeg/5.0 /usr/lib/ffmpeg/7.0 \
+ && sed -i 's#curl -fsSL \\#http-get \\#' /etc/s6-overlay/s6-rc.d/go2rtc/run \
+ && sed -i 's#curl --connect-timeout 10 --fail --silent --show-error --output /dev/null \(http://[^ ]*\) 2>&1#http-get --timeout 10 \1 2>\&1 >/dev/null#' \
+      /etc/s6-overlay/s6-rc.d/go2rtc-healthcheck/run \
+ && if grep -rnw -e curl -e wget /etc/s6-overlay /usr/local/nginx/conf; then echo "curl or wget still used" >&2; exit 1; fi \
+ && apt-get purge -y --autoremove curl wget libcurl4t64 && rm -f /etc/wgetrc \
+ && { http-get --timeout 1 http://127.0.0.1:9/ 2>/dev/null; [ $? -eq 1 ]; } \
  && test -x /usr/local/tempio/bin/tempio \
  && go2rtc -version && yq --version && /usr/lib/ffmpeg/8.0/bin/ffmpeg -version > /tmp/v && head -1 /tmp/v && grep -qF "version ${FFMPEG_VERSION}-" /tmp/v \
  && /usr/lib/ffmpeg/8.0/bin/ffprobe -version > /tmp/v && grep -qF "version ${FFMPEG_VERSION}-" /tmp/v && rm /tmp/v \
@@ -156,6 +165,9 @@ RUN chmod 755 /usr/local/bin/yq \
  && python3 -c "import fastapi, numpy, starlette; print('fastapi', fastapi.__version__, 'starlette', starlette.__version__, 'numpy', numpy.__version__)" \
  && cd /opt/frigate && python3 -c "import frigate.app, frigate.__main__; print('frigate import ok')"
 ENV INCLUDED_FFMPEG_VERSIONS=8.0
+# Frigate's own health check, with http-get in place of curl
+HEALTHCHECK --start-period=300s --start-interval=5s --interval=15s --timeout=5s --retries=3 \
+  CMD test -f /dev/shm/.frigate-is-stopping && exit 0; http-get http://127.0.0.1:5000/api/version >/dev/null || exit 1
 # base.name: the official image this one replaces (test.sh and the report compare with it); that image's apt packages
 # are Debian 12 under a Debian 13 /etc/os-release, so the report scans it as Debian 12 (base-grype-distro)
 LABEL org.opencontainers.image.base.name="ghcr.io/blakeblackshear/frigate:${VERSION}" \
