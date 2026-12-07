@@ -40,6 +40,12 @@ other Alpine packages, at the latest Alpine release) and is listed with a note o
 - `<upstream version>-<YYYYMMDD>`, e.g. `postgres:18.7-20261205`: one build, never overwritten (a second build on
   the same day gets `-2`). **Pin this one.**
 - `<upstream version>`, e.g. `postgres:18.7`: moves to the latest build of that version.
+- `<upstream version>-<YYYYMMDD>-<arch>`, e.g. `postgres:18.7-20261210-arm64`: one architecture of that build. The
+  two tags above point to all of them, and Docker picks the right one: use these only to pin a single architecture.
+
+Architectures: caddy, postgres and redis for amd64 and arm64 (from their next build); the others for amd64 only.
+Each architecture is built, scanned and tested natively on its own runner, and a tag is published only when every
+architecture passed (`scripts/platforms.toml`).
 
 Each image names the official one it replaces in the standard label `org.opencontainers.image.base.name`, so a
 version checker can tell when a newer upstream release is out.
@@ -154,8 +160,9 @@ images/<name>/
 **Adding an image** is adding a folder; **a new upstream version** is a line in its `versions` file.
 
 - `scripts/build.sh <name> <version>` builds one version, scans it (`scripts/scan.sh`: fails on a reported finding
-  that is neither fixed nor documented) and runs its `test.sh`. The workflow runs the same script, then pushes and
-  attests (provenance and OpenVEX).
+  that is neither fixed nor documented) and runs its `test.sh`. The workflow runs the same script on a native runner
+  for each architecture in `scripts/platforms.toml`, pushes and attests each one (provenance and OpenVEX), then joins
+  them under the tags and attests the index too.
 - After a publication, `scripts/report.sh <name>` rewrites the image's `VULNERABILITIES.md` from the published
   images (and the official ones they replace); commit it. The report and `notes.toml` never trigger a build.
 - The workflow runs **only** when something in `images/` changes on `main`, and builds only what changed (the

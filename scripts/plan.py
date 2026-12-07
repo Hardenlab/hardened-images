@@ -1,6 +1,8 @@
-"""Which images the workflow builds, as a JSON matrix on stdout ([{"name": ..., "version": ...}]).
+"""Which images the workflow builds, as a JSON matrix on stdout: one entry per architecture,
+[{"name": ..., "version": ..., "arch": "amd64", "runner": "ubuntu-24.04"}, ...].
 
-An image is a folder images/<name>/; its `versions` file lists the upstream versions to publish, one per line.
+An image is a folder images/<name>/; its `versions` file lists the upstream versions to publish, one per line, and
+scripts/platforms.toml the architectures (amd64 only when not listed).
 
   plan.py all              every version of every image
   plan.py <name>           every version of one image
@@ -13,9 +15,21 @@ An image is a folder images/<name>/; its `versions` file lists the upstream vers
 import json
 import subprocess  # nosec B404 # git only
 import sys
+import tomllib
 from pathlib import Path
 
 IMAGES = Path("images")
+PLATFORMS = Path("scripts/platforms.toml")
+#: GitHub's hosted runner for each architecture (native: no emulation, the smoke test runs the real thing).
+RUNNERS = {"amd64": "ubuntu-24.04", "arm64": "ubuntu-24.04-arm"}
+
+
+def arches(name: str) -> list[str]:
+    listed = tomllib.loads(PLATFORMS.read_text()).get(name, ["amd64"])
+    unknown = set(listed) - RUNNERS.keys()
+    if unknown:
+        sys.exit(f"{PLATFORMS}: {name}: no runner for {', '.join(sorted(unknown))}")
+    return listed
 
 
 def is_documentation(file: str) -> bool:
@@ -67,7 +81,9 @@ def main(args: list[str]) -> None:
         chosen = [(args[0], v) for v in versions(args[0])]
     else:
         sys.exit(f"no image {args[0]} (images/{args[0]}/Dockerfile)")
-    print(json.dumps([{"name": n, "version": v} for n, v in chosen]))
+    print(json.dumps([
+        {"name": n, "version": v, "arch": a, "runner": RUNNERS[a]} for n, v in chosen for a in arches(n)
+    ]))
 
 
 if __name__ == "__main__":

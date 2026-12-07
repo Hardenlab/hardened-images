@@ -1,0 +1,7 @@
+# The architectures each image is built for, each on a native runner of its own (no emulation): the same build,
+# scan and smoke test runs on each, then one multi-architecture tag joins them. An image not listed: amd64 only.
+# Editing this file rebuilds nothing by itself (a shared file): the new architecture comes with the image's next
+# build, or run the workflow by hand.
+postgres = ["amd64", "arm64"]
+redis = ["amd64", "arm64"]
+caddy = ["amd64", "arm64"]
