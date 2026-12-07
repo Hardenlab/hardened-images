@@ -1,0 +1,24 @@
+--- a/transformers/tokenization_utils_base.py
++++ b/transformers/tokenization_utils_base.py
+@@ -2574,6 +2574,9 @@
+                 else:
+                     Path(chat_template_dir).mkdir(exist_ok=True)
+                     template_filepath = os.path.join(chat_template_dir, f"{template_name}.jinja")
++                    # template_name is an untrusted dict key; reject path traversal (CWE-22)
++                    if Path(template_filepath).resolve().parent != Path(chat_template_dir).resolve():
++                        raise ValueError(f"Invalid chat template name: {template_name!r}")
+                     with open(template_filepath, "w", encoding="utf-8") as f:
+                         f.write(template)
+                     logger.info(f"chat template saved in {template_filepath}")
+--- a/transformers/processing_utils.py
++++ b/transformers/processing_utils.py
+@@ -823,6 +823,9 @@
+                     else:
+                         os.makedirs(chat_template_dir, exist_ok=True)
+                         template_filepath = os.path.join(chat_template_dir, f"{template_name}.jinja")
++                        # template_name is an untrusted dict key; reject path traversal (CWE-22)
++                        if Path(template_filepath).resolve().parent != Path(chat_template_dir).resolve():
++                            raise ValueError(f"Invalid chat template name: {template_name!r}")
+                         with open(template_filepath, "w", encoding="utf-8") as f:
+                             f.write(template)
+                         logger.info(f"chat template saved in {template_filepath}")

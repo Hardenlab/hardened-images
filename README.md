@@ -11,10 +11,11 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg 9.1 for video previews (as in Nextcloud All-in-One), built from source with only what previews use instead of Alpine's; starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 13 → 0 |
 | `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 12 → 0 |
 | `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; one FFmpeg 9.1 (shared build) instead of Frigate's 8.1.1 and the 5.1 inside opencv's wheels; opencv 4.14 built against it; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.4`: 293 → 3, all not affected (transformers, documented). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0. **Still has critical and high vulnerabilities without a fix** from Frigate's Debian 12 base: see [its limits](images/frigate/VULNERABILITIES.md#limits) |
+| `ghcr.io/hardenlab/frigate-trixie` (**experiment**) | Frigate's sources at the release, built here on `debian:13` | Frigate built from source on Debian 13 with Python 3.13 and numpy 2 (the Debian 13 work of Frigate's maintainers, upstream PR 23961, applied to the release), then the same changes as `frigate`; MemryX left out (no Python 3.13 runtime). **Tested on one Intel N95 setup only**: see below | `frigate:0.18.4`: 293 → 3, the same 3 as `frigate` (transformers, not affected). No Debian 12 packages left; nginx with OpenSSL 3.5 (post-quantum key exchange). **Still has critical and high vulnerabilities without a fix** in Debian 13: see [its limits](images/frigate-trixie/VULNERABILITIES.md#limits) |
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
 fixed version, and known exploited ones at any severity; one per vulnerability and source package (Grype lists
-`curl` and `libcurl4` separately, these counts don't), on 2026-12-05. Only frigate has residual vulnerabilities today (see below).
+`curl` and `libcurl4` separately, these counts don't), on 2026-12-05. Only frigate and frigate-trixie have residual vulnerabilities today (see below).
 Vulnerabilities **without a fix** are not counted there, and several images still have some, critical ones
 included: each report lists them with a note on when they matter, and the frigate and nextcloud reports open
 with their limits.
@@ -32,7 +33,8 @@ The count above for the official image comes from the same step on its FFmpeg 8.
 What is left in each image, at every severity and with notes on where it comes from and when it matters:
 [caddy](images/caddy/VULNERABILITIES.md), [postgres](images/postgres/VULNERABILITIES.md),
 [redis](images/redis/VULNERABILITIES.md), [nextcloud](images/nextcloud/VULNERABILITIES.md),
-[imaginary](images/imaginary/VULNERABILITIES.md), [frigate](images/frigate/VULNERABILITIES.md). Most of what is left has no fix anywhere yet (FFmpeg, SQLite and
+[imaginary](images/imaginary/VULNERABILITIES.md), [frigate](images/frigate/VULNERABILITIES.md),
+[frigate-trixie](images/frigate-trixie/VULNERABILITIES.md). Most of what is left has no fix anywhere yet (FFmpeg, SQLite and
 other Alpine packages, at the latest Alpine release) and is listed with a note on when it matters.
 
 ## Tags
@@ -52,7 +54,7 @@ version checker can tell when a newer upstream release is out.
 
 ## Using them
 
-They are drop-in replacements, except that **nothing runs as root** (frigate apart, see below):
+They are drop-in replacements, except that **nothing runs as root** (frigate and frigate-trixie apart, see below):
 
 - **postgres:** an existing data directory must belong to uid 70 (it already does if the official image created
   it). The usual `POSTGRES_*` variables and `/docker-entrypoint-initdb.d` work as before.
@@ -86,6 +88,20 @@ They are drop-in replacements, except that **nothing runs as root** (frigate apa
   ones that Debian doesn't fix, and moving to Debian 13 would need numpy 2 and other drivers, which Frigate 0.18
   doesn't support and which can't be tested here for every GPU and accelerator. Fewer vulnerabilities, not none:
   the limits, the residuals and when each one matters are in [its report](images/frigate/VULNERABILITIES.md).
+- **frigate-trixie: an experiment.** Not an official Frigate image, not supported by Frigate's developers, and it
+  may be removed (when Frigate moves to Debian 13 itself, or if it doesn't hold up). Frigate is built here from
+  source on Debian 13, Python 3.13 and numpy 2, with the Debian 13 work of Frigate's maintainers
+  ([PR 23961](https://github.com/blakeblackshear/frigate/pull/23961), closed before it was tested) applied to the
+  release (`images/frigate-trixie/base.sh` and `patches/frigate/`); then the same changes as `frigate`. Same
+  configuration, volumes and devices as the official image. **Tested on one setup only**: an Intel N95
+  (Alder Lake-N) iGPU with VAAPI/QSV decoding, the OpenVINO detector on the GPU, go2rtc restreaming, recording and
+  exports, plus Frigate's own unit tests (same results as the official image). Untested: Coral, Hailo, Nvidia,
+  AMD/ROCm, Raspberry Pi, ARM, Intel NPU, semantic search, face and license plate recognition, generative AI,
+  classification training. Not in the image: MemryX (its runtime has no Python 3.13 build) and audio
+  transcription. What it gives over `frigate`: every package from Debian 13, under full security support (Debian
+  12 is on LTS only since June 2026), and OpenSSL 3.5, so port 8971 offers a hybrid post-quantum key exchange. It is
+  **not free of serious vulnerabilities** either: Debian 13 still has critical and high ones without a fix (most of
+  them in curl). If you try it, keep a copy of `frigate.db` and the `frigate` tag you ran before, to go back.
 
 ## Residual vulnerabilities
 

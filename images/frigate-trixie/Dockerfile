@@ -1,0 +1,165 @@
+# Frigate on Debian 13: an EXPERIMENT, see README.md. Frigate itself built from source (base.sh) on Debian 13 with
+# Python 3.13 and numpy 2, from the Debian 13 work of Frigate's maintainers (upstream PR 23961, closed untested), then
+# the same changes as images/frigate on top:
+#  1. Debian packages upgraded (all of them Debian 13's: no Debian 12 packages left).
+#  2. tempio and go2rtc rebuilt: even their latest releases use a Go standard library and golang.org/x modules with
+#     known vulnerabilities. Sources pinned to the commit of the release Frigate ships; only golang.org/x is raised
+#     (checked by go.sum and the checksum database). yq from its official release, checked by sha256.
+#  3. One FFmpeg for Frigate and opencv: the shared build of a newer release from BtbN/FFmpeg-Builds (the project
+#     Frigate's builds come from), pinned by sha256, in Frigate's folder /usr/lib/ffmpeg/8.0 (Frigate refers to it by
+#     path). Label org.hardenlab.ffmpeg names the version, checked by test.sh.
+#  4. opencv built here against that FFmpeg and numpy 2, in place of the opencv-python-headless and
+#     opencv-contrib-python wheels (which bundle an old FFmpeg 5.1): 4.14.0 with contrib, only the modules Frigate uses
+#     (test.sh checks every cv2 name in Frigate's code), plus the upstream fix that builds it with FFmpeg 9.
+#  5. Python packages with security fixes, within what Frigate accepts (pip check runs in the build); transformers
+#     4.57.6 plus a backported fix (patches/), as in images/frigate.
+#  6. Removed, unused by Frigate at run time: virtualenv; PyAV and faster-whisper (audio transcription does NOT work);
+#     FFmpeg 5.0 and 7.0.
+# Not in this image (base.sh, patches/frigate/): MemryX (no Python 3.13 modules).
+ARG VERSION
+ARG BASE_IMAGE
+ARG GO_IMAGE=golang:1.27-alpine
+ARG DEBIAN_IMAGE=debian:13-slim
+ARG FFMPEG_RELEASE=autobuild-2026-12-05-12-43
+ARG FFMPEG_VERSION=n9.1-10-g918444b930
+ARG FFMPEG_VARIANT=linux64-gpl-shared-9.1
+ARG FFMPEG_SHA256=b3370c79913be0c8669a32976f65d50a657a3e57c9ee7f6c21bb44fc9aba89ef
+ARG OPENCV_VERSION=4.14.0
+ARG OPENCV_SHA256=ee8fb9b30eb60850431b4656447080e3737b56e45719c92b67f245950609f86e
+ARG OPENCV_CONTRIB_SHA256=4f17abd1bc7f88e19c3380c8de7cbf2d863aced5b5ee8d8934cc7902b67d42c9
+# the numpy of the Frigate built by base.sh: opencv is compiled against its headers
+ARG NUMPY_VERSION=2.2.6
+
+FROM ${GO_IMAGE} AS ffmpeg
+ARG FFMPEG_RELEASE
+ARG FFMPEG_VERSION
+ARG FFMPEG_VARIANT
+ARG FFMPEG_SHA256
+ADD --checksum=sha256:${FFMPEG_SHA256} \
+    https://github.com/BtbN/FFmpeg-Builds/releases/download/${FFMPEG_RELEASE}/ffmpeg-${FFMPEG_VERSION}-${FFMPEG_VARIANT}.tar.xz \
+    /ffmpeg.tar.xz
+# /out: what the image gets (the two programs and the libraries); /dev-files: headers and pkg-config files, for opencv
+RUN apk add --no-cache tar xz && mkdir -p /x /out/bin /out/lib /dev-files \
+ && tar -xJf /ffmpeg.tar.xz -C /x --strip-components 1 \
+ && cp -a /x/bin/ffmpeg /x/bin/ffprobe /out/bin/ && cp -a /x/lib/*.so* /out/lib/ \
+ && cp -a /x/include /dev-files/ && cp -a /x/lib/pkgconfig /dev-files/ \
+ && sed -i 's#^prefix=.*#prefix=/usr/lib/ffmpeg/8.0#; s#^includedir=.*#includedir=/usr/lib/ffmpeg/8.0/include#' \
+      /dev-files/pkgconfig/*.pc \
+ && test -s /out/bin/ffmpeg && test -s /out/lib/libavcodec.so
+
+FROM ${GO_IMAGE} AS go
+RUN apk add --no-cache git
+WORKDIR /src
+# tempio 2026.07.0 (Home Assistant): writes configuration files when the container starts
+RUN git clone --quiet https://github.com/home-assistant/tempio && cd tempio \
+ && git checkout --quiet 56918dfb7db5fec2161b2c5b37ee42f49176d34b \
+ && go get golang.org/x/crypto@latest && go mod tidy \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/tempio .
+# go2rtc 1.9.15: the 1.9 series, the one Frigate 0.18 ships
+RUN git clone --quiet https://github.com/AlexxIT/go2rtc && cd go2rtc \
+ && git checkout --quiet 7c05066c90ab6ad1fccb506d5f0408aa31ebe60f \
+ && go get golang.org/x/net@latest golang.org/x/crypto@latest && go mod tidy \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/go2rtc . \
+ && /out/go2rtc -version
+
+# opencv on Debian 13, as the base: the same Python (Debian's 3.13) and numpy as at run time. Static opencv libraries
+# inside one cv2 module, linked to the FFmpeg libraries above (RPATH, not RUNPATH: it also covers the libraries
+# FFmpeg's own libraries load) and to Debian's libjpeg, libpng and libwebp.
+FROM ${DEBIAN_IMAGE} AS opencv
+ARG OPENCV_VERSION
+ARG OPENCV_SHA256
+ARG OPENCV_CONTRIB_SHA256
+ARG NUMPY_VERSION
+COPY --from=ffmpeg /out/lib/ /usr/lib/ffmpeg/8.0/lib/
+COPY --from=ffmpeg /dev-files/include/ /usr/lib/ffmpeg/8.0/include/
+COPY --from=ffmpeg /dev-files/pkgconfig/ /usr/lib/ffmpeg/8.0/lib/pkgconfig/
+ADD --checksum=sha256:${OPENCV_SHA256} \
+    https://github.com/opencv/opencv/archive/refs/tags/${OPENCV_VERSION}.tar.gz /src/opencv.tar.gz
+ADD --checksum=sha256:${OPENCV_CONTRIB_SHA256} \
+    https://github.com/opencv/opencv_contrib/archive/refs/tags/${OPENCV_VERSION}.tar.gz /src/opencv_contrib.tar.gz
+COPY patches/opencv-${OPENCV_VERSION}-ffmpeg-9.patch /src/
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      build-essential cmake ninja-build pkg-config patch python3.13-dev python3-pip \
+      libjpeg62-turbo-dev libpng-dev libwebp-dev zlib1g-dev \
+ && pip install --break-system-packages --no-cache-dir "numpy==${NUMPY_VERSION}" \
+ && cd /src && mkdir opencv opencv_contrib \
+ && tar -xzf opencv.tar.gz -C opencv --strip-components 1 \
+ && tar -xzf opencv_contrib.tar.gz -C opencv_contrib --strip-components 1 \
+ && patch -p1 -d opencv < opencv-${OPENCV_VERSION}-ffmpeg-9.patch \
+ && PKG_CONFIG_PATH=/usr/lib/ffmpeg/8.0/lib/pkgconfig cmake -G Ninja -S opencv -B build \
+      -DCMAKE_BUILD_TYPE=Release -DCMAKE_INSTALL_PREFIX=/opt/opencv \
+      -DOPENCV_EXTRA_MODULES_PATH=/src/opencv_contrib/modules \
+      -DBUILD_LIST=core,imgproc,imgcodecs,videoio,dnn,objdetect,face,python3 \
+      -DBUILD_SHARED_LIBS=OFF -DBUILD_TESTS=OFF -DBUILD_PERF_TESTS=OFF -DBUILD_EXAMPLES=OFF -DBUILD_DOCS=OFF \
+      -DBUILD_opencv_apps=OFF -DBUILD_JAVA=OFF -DOPENCV_GENERATE_PKGCONFIG=OFF \
+      -DWITH_FFMPEG=ON -DOPENCV_FFMPEG_USE_FIND_PACKAGE=OFF \
+      -DWITH_GSTREAMER=OFF -DWITH_V4L=OFF -DWITH_1394=OFF -DWITH_GTK=OFF -DWITH_QT=OFF -DWITH_OBSENSOR=OFF \
+      -DWITH_JPEG=ON -DBUILD_JPEG=OFF -DWITH_PNG=ON -DBUILD_PNG=OFF -DWITH_TIFF=OFF \
+      -DWITH_WEBP=ON -DBUILD_WEBP=OFF -DBUILD_ZLIB=OFF \
+      -DWITH_OPENJPEG=OFF -DWITH_JASPER=OFF -DWITH_OPENEXR=OFF -DWITH_AVIF=OFF -DWITH_IMGCODEC_HDR=OFF \
+      -DPYTHON3_EXECUTABLE=/usr/bin/python3.13 \
+      -DPYTHON3_NUMPY_INCLUDE_DIRS="$(python3.13 -c 'import numpy; print(numpy.get_include())')" \
+      -DOPENCV_SKIP_PYTHON_LOADER=ON -DOPENCV_PYTHON3_INSTALL_PATH=/opt/opencv/python \
+      -DCMAKE_INSTALL_RPATH=/usr/lib/ffmpeg/8.0/lib \
+      -DCMAKE_MODULE_LINKER_FLAGS=-Wl,--disable-new-dtags -DCMAKE_SHARED_LINKER_FLAGS=-Wl,--disable-new-dtags \
+ && cmake --build build && cmake --install build \
+ && python3.13 -c "import sys; sys.path.insert(0, '/opt/opencv/python'); import cv2; \
+print(cv2.__version__); print(cv2.getBuildInformation().split('Media I/O:')[1].split('Parallel')[0])" \
+ && ldd /opt/opencv/python/cv2*.so | grep -v /usr/lib/ffmpeg/
+
+FROM ${BASE_IMAGE}
+ARG VERSION
+ARG FFMPEG_VERSION
+ARG OPENCV_VERSION
+# Debian's image libraries for the opencv built above (the wheels carried their own copies)
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confold upgrade \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
+      libjpeg62-turbo libwebp7 libwebpmux3 libwebpdemux2 \
+ && apt-get clean && rm -rf /var/lib/apt/lists/*
+COPY --from=go /out/tempio /usr/local/tempio/bin/tempio
+COPY --from=go /out/go2rtc /usr/local/go2rtc/bin/go2rtc
+COPY --from=ffmpeg /out/bin/ /usr/lib/ffmpeg/8.0/bin/
+COPY --from=ffmpeg /out/lib/ /usr/lib/ffmpeg/8.0/lib/
+COPY --from=opencv /opt/opencv/python/ /tmp/opencv/
+COPY patches/transformers-4.57.6-chat-template-path.patch /tmp/patches/
+ADD --checksum=sha256:129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973 \
+    https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64 /usr/local/bin/yq
+# starlette >= 1.3.1 (a known exploited vulnerability) needs fastapi 0.134;
+# hpack and hyperframe: the h2 that pip installs needs newer ones than Debian 13's python3-hpack and python3-hyperframe;
+# transformers pinned exactly, as the patch is for that version. PIP_BREAK_SYSTEM_PACKAGES as in Frigate's own build.
+# opencv: the wheels out, the module built above in (with a dist-info, so pip and SBOMs see opencv and its version).
+RUN chmod 755 /usr/local/bin/yq \
+ && export PIP_BREAK_SYSTEM_PACKAGES=1 \
+ && pip install --no-cache-dir --upgrade \
+      "fastapi>=0.134,<0.135" "starlette>=1.3.1,<2" "aiohttp>=3.14.4,<4" "cryptography>=50,<52" "joserfc>=1.7.5,<2" \
+      "python-multipart>=0.0.30,<0.1" "hpack>=4.1,<5" "hyperframe>=6.1,<7" "transformers==4.57.6" \
+ && apt-get update && apt-get install -y --no-install-recommends patch \
+ && patch -p1 -d /usr/local/lib/python3.13/dist-packages < /tmp/patches/transformers-4.57.6-chat-template-path.patch \
+ && apt-get purge -y patch && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/patches \
+ && pip uninstall -y virtualenv av faster-whisper opencv-python-headless opencv-contrib-python \
+ && site=/usr/local/lib/python3.13/dist-packages && rm -rf "$site/cv2" \
+ && cp /tmp/opencv/cv2*.so "$site/" && rm -rf /tmp/opencv \
+ && mkdir "$site/opencv-${OPENCV_VERSION}.dist-info" \
+ && printf 'Metadata-Version: 2.1\nName: opencv\nVersion: %s\nSummary: OpenCV with contrib, built by hardened-images against FFmpeg %s\nLicense: Apache-2.0\n' \
+      "${OPENCV_VERSION}" "${FFMPEG_VERSION}" > "$site/opencv-${OPENCV_VERSION}.dist-info/METADATA" \
+ && echo hardened-images > "$site/opencv-${OPENCV_VERSION}.dist-info/INSTALLER" \
+ && (cd "$site" && ls cv2*.so opencv-${OPENCV_VERSION}.dist-info/* | sed 's/$/,,/' > opencv-${OPENCV_VERSION}.dist-info/RECORD) \
+ && pip check \
+ && if dpkg-query -W -f '${Package} ${Version}\n' | grep -E 'deb12|bpo12'; then echo "Debian 12 packages left" >&2; exit 1; fi \
+ && rm -rf /usr/lib/ffmpeg/5.0 /usr/lib/ffmpeg/7.0 \
+ && test -x /usr/local/tempio/bin/tempio \
+ && go2rtc -version && yq --version && /usr/lib/ffmpeg/8.0/bin/ffmpeg -version > /tmp/v && head -1 /tmp/v && grep -qF "version ${FFMPEG_VERSION}-" /tmp/v \
+ && /usr/lib/ffmpeg/8.0/bin/ffprobe -version > /tmp/v && grep -qF "version ${FFMPEG_VERSION}-" /tmp/v && rm /tmp/v \
+ && python3 -c "import cv2; assert cv2.__version__ == '${OPENCV_VERSION}', cv2.__version__; cv2.face.createFacemarkLBF(); print('opencv', cv2.__version__)" \
+ && python3 -c "import fastapi, numpy, starlette; print('fastapi', fastapi.__version__, 'starlette', starlette.__version__, 'numpy', numpy.__version__)" \
+ && cd /opt/frigate && python3 -c "import frigate.app, frigate.__main__; print('frigate import ok')"
+ENV INCLUDED_FFMPEG_VERSIONS=8.0
+# base.name: the official image this one replaces (test.sh and the report compare with it); that image's apt packages
+# are Debian 12 under a Debian 13 /etc/os-release, so the report scans it as Debian 12 (base-grype-distro)
+LABEL org.opencontainers.image.base.name="ghcr.io/blakeblackshear/frigate:${VERSION}" \
+      org.opencontainers.image.title="frigate-trixie" \
+      org.opencontainers.image.description="EXPERIMENT: Frigate built from source on Debian 13 (Python 3.13, numpy 2), newer FFmpeg shared with an opencv built against it, rebuilt Go tools, patched Python packages. Tested on one Intel N95 setup only" \
+      org.hardenlab.base-grype-distro="debian:12" \
+      org.hardenlab.ffmpeg="${FFMPEG_VERSION}"

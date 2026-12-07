@@ -81,10 +81,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      # Large images (Frigate: ~9 GB, plus the saved archive the scan reads) don't fit in the ~20 GB a runner has
-      # free: remove preinstalled tools this workflow doesn't use, and put the scan's temporary files on /mnt.
+      # Large images (Frigate: ~9 GB, plus the saved archive the scan reads; frigate-trixie also builds Frigate from
+      # source) don't fit in the ~20 GB a runner has free: remove preinstalled tools this workflow doesn't use, and
+      # put the scan's temporary files on /mnt.
       - name: Make room for a large image
-        if: matrix.name == 'frigate'
+        if: startsWith(matrix.name, 'frigate')
         run: |
           df -h / /mnt | tee -a "$GITHUB_STEP_SUMMARY"
           sudo rm -rf /usr/local/lib/android /usr/share/dotnet /opt/ghc /usr/local/.ghcup /opt/hostedtoolcache/CodeQL \
