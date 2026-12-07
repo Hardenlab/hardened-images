@@ -43,7 +43,7 @@ other Alpine packages, at the latest Alpine release) and is listed with a note o
 - `<upstream version>-<YYYYMMDD>-<arch>`, e.g. `postgres:18.7-20261210-arm64`: one architecture of that build. The
   two tags above point to all of them, and Docker picks the right one: use these only to pin a single architecture.
 
-Architectures: caddy, postgres and redis for amd64 and arm64 (from their next build); the others for amd64 only.
+Architectures: caddy, postgres and redis for amd64 and arm64 (since their 2026-12-07 builds); the others for amd64 only.
 Each architecture is built, scanned and tested natively on its own runner, and a tag is published only when every
 architecture passed (`scripts/platforms.toml`).
 
