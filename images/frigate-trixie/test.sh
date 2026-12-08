@@ -3,7 +3,7 @@
 # are disabled by Frigate), Frigate reads it for detection (OpenVINO detector on the CPU, with the SSDLite model the
 # image ships: the GPU plugin can't be tested without an Intel GPU) and recording.
 # Usage: test.sh <image reference>. Checks:
-#  0. Debian 13, Python 3.13 and numpy 2; no curl or wget, and the health check (http-get in their place) passes;
+#  0. Debian 13, Python 3.13 built from source (no Debian Python package but the placeholder) and numpy 2; no curl or wget, and the health check (http-get in their place) passes;
 #  1. FFmpeg is the version named by the label org.hardenlab.ffmpeg, with what Frigate needs from it (libwebp for
 #     export thumbnails, VAAPI and QSV for Intel GPUs); opencv uses the same FFmpeg libraries, and every cv2 name in
 #     Frigate's code exists in the opencv built for the image;
@@ -63,7 +63,9 @@ docker run -d --name "$name" --shm-size 128m -v "$dir:/config" "$IMAGE" >/dev/nu
 docker exec "$name" grep -qx 'VERSION_ID="13"' /etc/os-release || fail "not Debian 13"
 docker exec "$name" python3 -c "import sys, numpy; assert sys.version_info[:2] == (3, 13), sys.version; \
 assert numpy.__version__.startswith('2.'), numpy.__version__" || fail "not Python 3.13 with numpy 2"
-echo "Debian 13, Python 3.13, numpy 2"
+docker exec "$name" sh -c "dpkg-query -W -f '\${db:Status-Abbrev} \${Package}\n' | grep -E '^ii +(lib)?python3' | grep -vx 'ii  python3'" \
+  && fail "Debian's Python installed (Python is built from source)"
+echo "Debian 13, Python 3.13 built from source, numpy 2"
 
 ff=/usr/lib/ffmpeg/8.0/bin/ffmpeg
 docker exec "$name" $ff -version | head -1 | grep -qF "ffmpeg version $FFMPEG-" || fail "FFmpeg is not $FFMPEG"
