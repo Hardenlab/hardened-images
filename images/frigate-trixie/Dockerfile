@@ -17,7 +17,12 @@
 #     FFmpeg 5.0 and 7.0; curl and wget with the libraries only they used (their unfixed vulnerabilities were most of
 #     the image's). Frigate's scripts used curl for local health checks and, in the Home Assistant add-on, to ask the
 #     Supervisor for the WebRTC address: http-get (Python's urllib) does it, and the health check is redefined.
-# Not in this image (base.sh, patches/frigate/): MemryX (no Python 3.13 modules).
+#  7. Debian 13 libraries with high vulnerabilities that Debian doesn't fix in its stable release, rebuilt for Debian 13
+#     from the source packages of Debian unstable (the versions headed for Debian 14) that fix them: Expat, SQLite,
+#     libpcap, libX11, libXrender, Kerberos, acl, ncurses. Same library ABI (no program rebuilt); sources from
+#     snapshot.debian.org at a fixed date, packages built without their test suites.
+# Not in this image (base.sh, patches/frigate/): MemryX (no Python 3.13 modules); memray (developer profiling, it
+# bundled OpenSSL 1.0.2k); Mesa (AMD VA-API and Vulkan decoding); Debian's Python (built from source: 3.13.18).
 ARG VERSION
 ARG BASE_IMAGE
 ARG GO_IMAGE=golang:1.27-alpine
@@ -31,6 +36,9 @@ ARG OPENCV_SHA256=ee8fb9b30eb60850431b4656447080e3737b56e45719c92b67f245950609f8
 ARG OPENCV_CONTRIB_SHA256=4f17abd1bc7f88e19c3380c8de7cbf2d863aced5b5ee8d8934cc7902b67d42c9
 # the numpy of the Frigate built by base.sh: opencv is compiled against its headers
 ARG NUMPY_VERSION=2.2.6
+# Debian unstable at this date, for the source packages of BACKPORTS (source=version)
+ARG SID_SNAPSHOT=20261208T000000Z
+ARG BACKPORTS="expat=2.11.0-2 sqlite3=3.54.1-2 libpcap=1.11.1-1 libx11=2:1.8.14-1 libxrender=1:0.9.13-1 krb5=1.22.3-1 acl=2.4.0-1 ncurses=6.6+20260608-2"
 
 FROM ${GO_IMAGE} AS ffmpeg
 ARG FFMPEG_RELEASE
@@ -110,6 +118,47 @@ RUN apt-get update \
 print(cv2.__version__); print(cv2.getBuildInformation().split('Media I/O:')[1].split('Parallel')[0])" \
  && ldd /opt/opencv/python/cv2*.so | grep -v /usr/lib/ffmpeg/
 
+# Debian unstable's source packages of BACKPORTS, built on Debian 13 (so they depend on Debian 13's libraries)
+FROM ${DEBIAN_IMAGE} AS backports
+ARG SID_SNAPSHOT
+ARG BACKPORTS
+RUN set -eu; \
+    apt-get update; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential devscripts fakeroot \
+      dpkg-dev equivs ca-certificates; \
+    echo "deb-src [check-valid-until=no] https://snapshot.debian.org/archive/debian/${SID_SNAPSHOT}/ sid main" \
+      > /etc/apt/sources.list.d/sid-src.list; \
+    echo "deb http://deb.debian.org/debian trixie-backports main" > /etc/apt/sources.list.d/backports.list; \
+    apt-get update; \
+    # debhelper 14 (compat level 14, libpcap) from Debian 13's official backports
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends -t trixie-backports debhelper; \
+    mkdir -p /src /debs; \
+    for sv in ${BACKPORTS}; do \
+      src=${sv%%=*}; ver=${sv#*=}; up=${ver#*:}; up=${up%-*}; \
+      cd /src; \
+      apt-get source --only-source "$src=$ver" >/dev/null; \
+      cd "/src/$src-$up"; \
+      what=-b; \
+      case "$src" in \
+        # its Tcl extension for Tcl 9.0, the version Debian 13 has (unstable: 9.1); the library is the same
+        sqlite3) sed -i 's/^TCLV_SECONDARY = 9\.1$/TCLV_SECONDARY = 9.0/' debian/rules; \
+                 sed -i 's/tcl9\.1-dev/tcl9.0-dev/; s/libtcl9\.1/libtcl9.0/' debian/control ;; \
+        # built against Debian 13's xtrans it exports 5 more internal symbols: fail on removed symbols only (level 1)
+        libx11) sed -i 's/ -- -c4/ -- -c1/' debian/rules ;; \
+        # its architecture-independent packages are documentation and translations, which don't build with nodoc
+        krb5) what=-B ;; \
+        # two rxvt-unicode terminal descriptions this build doesn't generate (terminal data only, no use in a container)
+        ncurses) sed -i '/rxvt-unicode/d' debian/ncurses-base.install ;; \
+      esac; \
+      DEBIAN_FRONTEND=noninteractive mk-build-deps -i -r -t "apt-get -y --no-install-recommends" debian/control \
+        >/tmp/deps-$src.log 2>&1 || { tail -40 /tmp/deps-$src.log; exit 1; }; \
+      DEB_BUILD_OPTIONS="nocheck nodoc noautodbgsym" DEB_BUILD_PROFILES="nocheck nodoc noudeb" \
+        dpkg-buildpackage "$what" -uc -us -j"$(nproc)" >/tmp/build-$src.log 2>&1 || { tail -40 /tmp/build-$src.log; exit 1; }; \
+      mv /src/*.deb /debs/; \
+      echo "built $src $ver"; \
+    done; \
+    ls /debs
+
 FROM ${BASE_IMAGE}
 ARG VERSION
 ARG FFMPEG_VERSION
@@ -120,6 +169,16 @@ RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
       libjpeg62-turbo libwebp7 libwebpmux3 libwebpdemux2 \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
+# the rebuilt Debian unstable packages, for the ones installed (the source packages build more)
+RUN --mount=type=bind,from=backports,source=/debs,target=/debs \
+    set -e; debs=""; \
+    for d in /debs/*.deb; do \
+      pkg=$(dpkg-deb -f "$d" Package); \
+      if dpkg-query -W -f '${db:Status-Abbrev}' "$pkg" 2>/dev/null | grep -q '^ii'; then debs="$debs $d"; fi; \
+    done; \
+    echo "installing:$debs"; \
+    DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $debs; \
+    dpkg --audit && apt-get check
 COPY --from=go /out/tempio /usr/local/tempio/bin/tempio
 COPY --from=go /out/go2rtc /usr/local/go2rtc/bin/go2rtc
 COPY --from=ffmpeg /out/bin/ /usr/lib/ffmpeg/8.0/bin/
@@ -142,6 +201,8 @@ RUN chmod 755 /usr/local/bin/yq \
  && patch -p1 -d /usr/local/lib/python3.13/dist-packages < /tmp/patches/transformers-4.57.6-chat-template-path.patch \
  && apt-get purge -y patch && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/patches \
  && pip uninstall -y virtualenv av faster-whisper opencv-python-headless opencv-contrib-python \
+ && rm -f /usr/local/lib/python3.13/lib-dynload/_test* /usr/local/lib/python3.13/lib-dynload/xx* \
+      /usr/local/lib/python3.13/lib-dynload/_ctypes_test* /usr/local/lib/python3.13/lib-dynload/_xxtestfuzz* \
  && site=/usr/local/lib/python3.13/dist-packages && rm -rf "$site/cv2" \
  && cp /tmp/opencv/cv2*.so "$site/" && rm -rf /tmp/opencv \
  && mkdir "$site/opencv-${OPENCV_VERSION}.dist-info" \

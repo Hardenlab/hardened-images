@@ -47,3 +47,87 @@ how_to_check = """test.sh, "chat template path traversal rejected"; or grep "CWE
 transformers/tokenization_utils_base.py."""
 review = "When Frigate moves to transformers 5.10 or later: drop the patch."
 added = "2026-12-05"
+
+# Debian unstable packages rebuilt for Debian 13 in this image (Dockerfile, stage backports): Debian 13 marks these
+# vulnerabilities as not fixed in its stable release, without a version, so Grype matches every version, the fixed
+# ones too. Exact versions: a newer rebuild must be checked again before it is added here.
+[[false_positive]]
+vulnerabilities = ["CVE-2026-54369", "CVE-2026-54370"]
+packages = ["libacl1"]
+version = "2.4.0-1"
+justification = "vulnerable_code_not_present"
+why = """acl 2.4.0-1: Debian unstable's source package, rebuilt for Debian 13 in this image (Dockerfile, stage
+backports). Debian fixed this in unstable in 2.4.0-1; Debian 13 marks it as not fixed in its stable release, without a
+version, so the scanner matches every version of the package, this one too."""
+added = "2026-12-08"
+
+[[false_positive]]
+vulnerabilities = ["CVE-2026-113351", "CVE-2026-115506", "CVE-2026-117610", "CVE-2026-118370"]
+packages = ["libexpat1"]
+version = "2.11.0-2"
+justification = "vulnerable_code_not_present"
+why = """expat 2.11.0-2: Debian unstable's source package, rebuilt for Debian 13 in this image (Dockerfile, stage
+backports). Debian fixed this in unstable in 2.10.0-1; Debian 13 marks it as not fixed in its stable release, without a
+version, so the scanner matches every version of the package, this one too."""
+added = "2026-12-08"
+
+[[false_positive]]
+vulnerabilities = ["CVE-2026-107778"]
+packages = ["libgssapi-krb5-2", "libk5crypto3", "libkrb5-3", "libkrb5support0"]
+version = "1.22.3-1"
+justification = "vulnerable_code_not_present"
+why = """krb5 1.22.3-1: Debian unstable's source package, rebuilt for Debian 13 in this image (Dockerfile, stage
+backports). Debian fixed this in unstable in 1.22.3-1; Debian 13 marks it as not fixed in its stable release, without a
+version, so the scanner matches every version of the package, this one too."""
+added = "2026-12-08"
+
+[[false_positive]]
+vulnerabilities = ["CVE-2026-0799", "CVE-2026-6554"]
+packages = ["libpcap0.8t64"]
+version = "1.11.1-1"
+justification = "vulnerable_code_not_present"
+why = """libpcap 1.11.1-1: Debian unstable's source package, rebuilt for Debian 13 in this image (Dockerfile, stage
+backports). Debian fixed this in unstable in 1.10.7-1; Debian 13 marks it as not fixed in its stable release, without a
+version, so the scanner matches every version of the package, this one too."""
+added = "2026-12-08"
+
+[[false_positive]]
+vulnerabilities = ["CVE-2026-88806"]
+packages = ["libx11-6", "libx11-data", "libx11-xcb1"]
+version = "2:1.8.14-1"
+justification = "vulnerable_code_not_present"
+why = """libx11 2:1.8.14-1: Debian unstable's source package, rebuilt for Debian 13 in this image (Dockerfile, stage
+backports). Debian fixed this in unstable in 2:1.8.14-1; Debian 13 marks it as not fixed in its stable release, without a
+version, so the scanner matches every version of the package, this one too."""
+added = "2026-12-08"
+
+[[false_positive]]
+vulnerabilities = ["CVE-2026-88807"]
+packages = ["libxrender1"]
+version = "1:0.9.13-1"
+justification = "vulnerable_code_not_present"
+why = """libxrender 1:0.9.13-1: Debian unstable's source package, rebuilt for Debian 13 in this image (Dockerfile, stage
+backports). Debian fixed this in unstable in 1:0.9.13-1; Debian 13 marks it as not fixed in its stable release, without a
+version, so the scanner matches every version of the package, this one too."""
+added = "2026-12-08"
+
+[[false_positive]]
+vulnerabilities = ["CVE-2025-69720"]
+packages = ["libncurses6", "libncursesw6", "libtinfo6", "ncurses-base", "ncurses-bin"]
+version = "6.6+20260608-2"
+justification = "vulnerable_code_not_present"
+why = """ncurses 6.6+20260608-2: Debian unstable's source package, rebuilt for Debian 13 in this image (Dockerfile, stage
+backports). Debian fixed this in unstable in 6.6+20251231-1; Debian 13 marks it as not fixed in its stable release, without a
+version, so the scanner matches every version of the package, this one too."""
+added = "2026-12-08"
+
+[[false_positive]]
+vulnerabilities = ["CVE-2026-119373", "CVE-2026-119374", "CVE-2026-119379"]
+packages = ["libsqlite3-0"]
+version = "3.54.1-2"
+justification = "vulnerable_code_not_present"
+why = """sqlite3 3.54.1-2: Debian unstable's source package, rebuilt for Debian 13 in this image (Dockerfile, stage
+backports). Debian fixed this in unstable in 3.54.1-1; Debian 13 marks it as not fixed in its stable release, without a
+version, so the scanner matches every version of the package, this one too."""
+added = "2026-12-08"
+
