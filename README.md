@@ -95,7 +95,12 @@ They are drop-in replacements, except that **nothing runs as root** (frigate and
   release (`images/frigate-trixie/base.sh` and `patches/frigate/`); then the same changes as `frigate`. Same
   configuration, volumes and devices as the official image. **Tested on one setup only**: an Intel N95
   (Alder Lake-N) iGPU with VAAPI/QSV decoding, the OpenVINO detector on the GPU, go2rtc restreaming, recording and
-  exports, plus Frigate's own unit tests (same results as the official image). Untested: Coral, Hailo, Nvidia,
+  exports, plus Frigate's own unit tests (same results as the official image) and an equivalence test against
+  the official image (`images/frigate-trixie/equivalence.sh`): on the same video, the decoded frames, the motion
+  boxes and the OpenVINO and CPU (TFLite) detections come out identical, at the same speed. The video is
+  [Intel's `person-bicycle-car-detection.mp4`](https://github.com/intel-iot-devkit/sample-videos) (Intel
+  Corporation, [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)), downloaded by the test, not in this
+  repository. Untested: Coral, Hailo, Nvidia,
   AMD/ROCm, Raspberry Pi, ARM, Intel NPU, semantic search, face and license plate recognition, generative AI,
   classification training. Not in the image: MemryX (its runtime has no Python 3.13 build) and audio
   transcription. What it gives over `frigate`: every package from Debian 13, under full security support (Debian
