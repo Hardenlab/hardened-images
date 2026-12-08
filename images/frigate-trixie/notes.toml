@@ -11,7 +11,9 @@ VAAPI/QSV decoding, the OpenVINO detector on the GPU, go2rtc restreaming, record
 test against the official image (same frames, motion and detections). Everything else is untested: Coral, Hailo,
 Nvidia, Raspberry Pi, ARM, Intel NPU, semantic search, face and license plate recognition, generative AI,
 classification training. **Not supported**: AMD GPUs (no Mesa: no VA-API on AMD, no `preset-vulkan` on any GPU),
-MemryX (no Python 3.13 runtime), audio transcription, memray profiling (`FRIGATE_MEMRAY_MODULES`), images in TIFF,
+MemryX (no Python 3.13 runtime), audio transcription, **training custom classification models** (TensorFlow is
+removed: it bundled curl, SQLite and Brotli with known vulnerabilities; models trained elsewhere still run), memray
+profiling (`FRIGATE_MEMRAY_MODULES`), images in TIFF,
 AVIF or JPEG 2000 through Pillow (built with JPEG, PNG, WebP and FreeType only), pip inside the container. If you need
 something that works everywhere, use [frigate](../frigate/VULNERABILITIES.md). If you try this one, keep a copy of
 `frigate.db` to go back; it may be removed when Frigate moves to Debian 13 itself or if it turns out not to hold up.

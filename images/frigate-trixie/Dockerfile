@@ -14,6 +14,8 @@
 #  5. Python packages with security fixes, within what Frigate accepts (pip check runs in the build); transformers
 #     4.57.6 plus a backported fix (patches/), as in images/frigate.
 #  6. Removed, unused by Frigate at run time: virtualenv; PyAV and faster-whisper (audio transcription does NOT work);
+#     TensorFlow with keras and h5py (only for training custom classification models, which does NOT work: it bundled
+#     curl, SQLite and Brotli with known vulnerabilities; classification with trained models runs on LiteRT, kept);
 #     FFmpeg 5.0 and 7.0; curl and wget with the libraries only they used (their unfixed vulnerabilities were most of
 #     the image's). Frigate's scripts used curl for local health checks and, in the Home Assistant add-on, to ask the
 #     Supervisor for the WebRTC address: http-get (Python's urllib) does it, and the health check is redefined.
@@ -255,6 +257,9 @@ RUN chmod 755 /usr/local/bin/yq \
  && patch -p1 -d /usr/local/lib/python3.13/dist-packages < /tmp/patches/transformers-4.57.6-chat-template-path.patch \
  && apt-get purge -y patch && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/patches \
  && pip uninstall -y virtualenv av faster-whisper opencv-python-headless opencv-contrib-python \
+      tensorflow-cpu keras tensorboard tensorboard-data-server h5py gast google-pasta opt-einsum termcolor libclang \
+      astunparse optree namex \
+ && ! python3 -c "import tensorflow" 2>/dev/null \
  && rm -f /usr/local/lib/python3.13/lib-dynload/_test* /usr/local/lib/python3.13/lib-dynload/xx* \
       /usr/local/lib/python3.13/lib-dynload/_ctypes_test* /usr/local/lib/python3.13/lib-dynload/_xxtestfuzz* \
  && site=/usr/local/lib/python3.13/dist-packages && rm -rf "$site/cv2" \
