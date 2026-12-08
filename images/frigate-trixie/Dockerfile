@@ -12,7 +12,9 @@
 #     opencv-contrib-python wheels (which bundle an old FFmpeg 5.1): 4.14.0 with contrib, only the modules Frigate uses
 #     (test.sh checks every cv2 name in Frigate's code), plus the upstream fix that builds it with FFmpeg 9.
 #  5. Python packages with security fixes, within what Frigate accepts (pip check runs in the build); transformers
-#     4.57.6 plus a backported fix (patches/), as in images/frigate.
+#     4.57.6 plus a backported fix (patches/), as in images/frigate; safetensors 0.9.0rc1, the first release built
+#     with PyO3 0.29 (0.8.0 carries PyO3 0.28.3 and its out-of-bounds read; transformers needs safetensors installed,
+#     Frigate doesn't use it): back to the final 0.9.0 when it is out.
 #  6. Removed, unused by Frigate at run time: virtualenv; PyAV and faster-whisper (audio transcription does NOT work);
 #     TensorFlow with keras and h5py (only for training custom classification models, which does NOT work: it bundled
 #     curl, SQLite and Brotli with known vulnerabilities; classification with trained models runs on LiteRT, kept);
@@ -253,6 +255,7 @@ RUN chmod 755 /usr/local/bin/yq \
  && pip install --no-cache-dir --upgrade \
       "fastapi>=0.134,<0.135" "starlette>=1.3.1,<2" "aiohttp>=3.14.4,<4" "cryptography>=50,<52" "joserfc>=1.7.5,<2" \
       "python-multipart>=0.0.30,<0.1" "hpack>=4.1,<5" "hyperframe>=6.1,<7" "transformers==4.57.6" \
+      "safetensors==0.9.0rc1" \
  && apt-get update && apt-get install -y --no-install-recommends patch \
  && patch -p1 -d /usr/local/lib/python3.13/dist-packages < /tmp/patches/transformers-4.57.6-chat-template-path.patch \
  && apt-get purge -y patch && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/patches \

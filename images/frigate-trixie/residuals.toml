@@ -51,15 +51,3 @@ added = "2026-12-05"
 # Debian unstable packages rebuilt for Debian 13 in this image (Dockerfile, stage backports): their findings that
 # Debian fixed in unstable are false positives found automatically by scripts/scan.sh (sbom-enrich fixed-elsewhere),
 # from Debian's security tracker; nothing to declare here.
-
-# pyo3 0.28.3, compiled into safetensors 0.8.0 (the latest release; listed by the SBOM the wheel ships).
-[[residual]]
-vulnerability = "GHSA-36hh-v3qg-5jq4"
-package = "pyo3"
-version = "0.28.3"
-status = "affected"
-why = """An out-of-bounds read in PyO3's list and tuple iterators (nth, nth_back), fixed in PyO3 0.29.0; safetensors 0.8.0, the latest release, is built with 0.28.3."""
-applies_when = """Only when safetensors loads or saves tensors from Python, for transformers models with PyTorch weights. Frigate uses transformers for tokenizers and a feature extractor only, its models run on onnxruntime, and PyTorch isn't in the image."""
-how_to_check = """Look for safetensors or torch imports in code you add to the container."""
-review = """When safetensors publishes a release built with PyO3 0.29 or later."""
-added = "2026-12-08"
