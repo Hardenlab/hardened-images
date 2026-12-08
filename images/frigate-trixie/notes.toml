@@ -11,7 +11,8 @@ VAAPI/QSV decoding, the OpenVINO detector on the GPU, go2rtc restreaming, record
 test against the official image (same frames, motion and detections). Everything else is untested: Coral, Hailo,
 Nvidia, Raspberry Pi, ARM, Intel NPU, semantic search, face and license plate recognition, generative AI,
 classification training. **Not supported**: AMD GPUs (no Mesa: no VA-API on AMD, no `preset-vulkan` on any GPU),
-MemryX (no Python 3.13 runtime), audio transcription, memray profiling (`FRIGATE_MEMRAY_MODULES`). If you need
+MemryX (no Python 3.13 runtime), audio transcription, memray profiling (`FRIGATE_MEMRAY_MODULES`), images in TIFF,
+AVIF or JPEG 2000 through Pillow (built with JPEG, PNG, WebP and FreeType only), pip inside the container. If you need
 something that works everywhere, use [frigate](../frigate/VULNERABILITIES.md). If you try this one, keep a copy of
 `frigate.db` to go back; it may be removed when Frigate moves to Debian 13 itself or if it turns out not to hold up.
 
@@ -20,7 +21,9 @@ What it changes compared with [frigate](../frigate/VULNERABILITIES.md): Debian 1
 8971). Where Debian 13 leaves vulnerabilities without a fix, this image goes further: Python 3.13.18 built from
 source (Debian 13 has 3.13.5); Expat, SQLite, libpcap, libX11, libXrender, Kerberos, acl and ncurses rebuilt from
 Debian unstable's fixed versions (listed below as false positives: the scanner matches Debian 13's data, which has
-no fixed version); curl, wget, Mesa, nginx's libxml2 and memray (which bundled OpenSSL 1.0.2k) removed. **It is not
+no fixed version); Pillow built against Debian's libraries instead of the copies its wheel bundles (Brotli,
+HarfBuzz); lxml built with the latest libxml2 and libxslt; sherpa-onnx using Debian's libasound; curl, wget, Mesa,
+nginx's libxml2, memray (which bundled OpenSSL 1.0.2k) and pip (which bundled an old setuptools) removed. **It is not
 free of serious vulnerabilities either**: high ones without a fix remain in the base system (glibc, util-linux, the
 C++ runtime, Perl) and three in Expat that no release fixes yet, each with a note on when it matters.
 """

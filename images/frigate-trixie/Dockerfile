@@ -21,6 +21,12 @@
 #     from the source packages of Debian unstable (the versions headed for Debian 14) that fix them: Expat, SQLite,
 #     libpcap, libX11, libXrender, Kerberos, acl, ncurses. Same library ABI (no program rebuilt); sources from
 #     snapshot.debian.org at a fixed date, packages built without their test suites.
+#  8. Native libraries that Python wheels bundle, whose fixes would wait for a new wheel: Pillow built here against
+#     Debian's libjpeg, zlib, libwebp and FreeType (Debian fixes them; the wheel carried Brotli and HarfBuzz copies)
+#     with only the formats Frigate uses (no TIFF, AVIF, JPEG 2000, colour management, complex text layout, XCB);
+#     lxml (ONVIF, through zeep) built here with the latest libxml2 and libxslt linked in, from checked sources and
+#     without network; sherpa-onnx loads Debian's libasound instead of the copy in its wheel. pip and wheel are
+#     removed at the end (unused at run time; pip carried an old setuptools of its own).
 # Not in this image (base.sh, patches/frigate/): MemryX (no Python 3.13 modules); memray (developer profiling, it
 # bundled OpenSSL 1.0.2k); Mesa (AMD VA-API and Vulkan decoding); Debian's Python (built from source: 3.13.18).
 ARG VERSION
@@ -37,6 +43,10 @@ ARG OPENCV_CONTRIB_SHA256=4f17abd1bc7f88e19c3380c8de7cbf2d863aced5b5ee8d8934cc79
 # the numpy of the Frigate built by base.sh: opencv is compiled against its headers
 ARG NUMPY_VERSION=2.2.6
 # Debian unstable at this date, for the source packages of BACKPORTS (source=version)
+ARG PILLOW_VERSION=13.0.0
+ARG PILLOW_SHA256=cdcd1ba258178f7356d74170c9a81ba4eab6a5d55748bc402a5a2a6fe6be3510
+ARG LXML_VERSION=6.2.1
+ARG LXML_SHA256=6cb01e7459e7a99d0e446ef323ec4e2c50549407d606756d1ed5f3e0dc82b8c6
 ARG SID_SNAPSHOT=20261208T000000Z
 ARG BACKPORTS="expat=2.11.0-2 sqlite3=3.54.1-2 libpcap=1.11.1-1 libx11=2:1.8.14-1 libxrender=1:0.9.13-1 krb5=1.22.3-1 acl=2.4.0-1 ncurses=6.6+20260608-2"
 
@@ -119,6 +129,42 @@ print(cv2.__version__); print(cv2.getBuildInformation().split('Media I/O:')[1].s
  && ldd /opt/opencv/python/cv2*.so | grep -v /usr/lib/ffmpeg/
 
 # Debian unstable's source packages of BACKPORTS, built on Debian 13 (so they depend on Debian 13's libraries)
+# Pillow and lxml from their PyPI sources (checked by sha256). lxml's static build would download zlib, libiconv,
+# libxml2 and libxslt: they are given here, checked (GNOME's published sha256, zlib's signature by Mark Adler), and
+# the build runs without network so nothing else can come in.
+FROM ${BASE_IMAGE} AS pywheels
+ARG PILLOW_VERSION
+ARG PILLOW_SHA256
+ARG LXML_VERSION
+ARG LXML_SHA256
+ADD --checksum=sha256:${PILLOW_SHA256} \
+    https://files.pythonhosted.org/packages/source/p/pillow/pillow-${PILLOW_VERSION}.tar.gz /src/
+ADD --checksum=sha256:${LXML_SHA256} \
+    https://files.pythonhosted.org/packages/source/l/lxml/lxml-${LXML_VERSION}.tar.gz /src/
+ADD --checksum=sha256:98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940138821 \
+    https://download.gnome.org/sources/libxml2/2.15/libxml2-2.15.4.tar.xz /src/libs/
+ADD --checksum=sha256:9acfe68419c4d06a45c550321b3212762d92f41465062ca4ea19e632ee5d216e \
+    https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.45.tar.xz /src/libs/
+ADD --checksum=sha256:02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584 \
+    https://zlib.net/zlib-1.4.tar.gz /src/libs/
+ADD --checksum=sha256:3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8 \
+    https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz /src/libs/
+RUN apt-get update \
+ && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends build-essential pkg-config \
+      libjpeg62-turbo-dev zlib1g-dev libfreetype-dev libwebp-dev \
+ && apt-get clean && rm -rf /var/lib/apt/lists/* \
+ && echo "pybind11==3.1.0 --hash=sha256:b8488090f8acffbcb6b5d6a85571a6827a0a2981ffb75e5a0b27b87c4a6b7dd0" > /tmp/build.txt \
+ && PIP_BREAK_SYSTEM_PACKAGES=1 pip install --no-cache-dir --no-deps --require-hashes -r /tmp/build.txt  # Pillow's build
+RUN --network=none set -eu; export PIP_BREAK_SYSTEM_PACKAGES=1; cd /src; \
+    tar -xzf "pillow-${PILLOW_VERSION}.tar.gz"; tar -xzf "lxml-${LXML_VERSION}.tar.gz"; \
+    pip wheel --no-deps --no-build-isolation --no-index -w /wheels "./pillow-${PILLOW_VERSION}" \
+      -C tiff=disable -C lcms=disable -C jpeg2000=disable -C imagequant=disable -C raqm=disable -C xcb=disable \
+      -C avif=disable -C fribidi=disable; \
+    mkdir -p "lxml-${LXML_VERSION}/libs" && cp /src/libs/* "lxml-${LXML_VERSION}/libs/"; \
+    CFLAGS="-O2 -fPIC" STATIC_DEPS=true LIBXML2_VERSION=2.15.4 LIBXSLT_VERSION=1.1.45 ZLIB_VERSION=1.4 LIBICONV_VERSION=1.18 \
+      pip wheel --no-deps --no-build-isolation --no-index -w /wheels "./lxml-${LXML_VERSION}"; \
+    ls -l /wheels
+
 FROM ${DEBIAN_IMAGE} AS backports
 ARG SID_SNAPSHOT
 ARG BACKPORTS
@@ -167,7 +213,7 @@ ARG OPENCV_VERSION
 RUN apt-get update \
  && DEBIAN_FRONTEND=noninteractive apt-get -y -o Dpkg::Options::=--force-confold upgrade \
  && DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-      libjpeg62-turbo libwebp7 libwebpmux3 libwebpdemux2 \
+      libjpeg62-turbo libwebp7 libwebpmux3 libwebpdemux2 libasound2t64 \
  && apt-get clean && rm -rf /var/lib/apt/lists/*
 # the rebuilt Debian unstable packages, for the ones installed (the source packages build more)
 RUN --mount=type=bind,from=backports,source=/debs,target=/debs \
@@ -179,6 +225,14 @@ RUN --mount=type=bind,from=backports,source=/debs,target=/debs \
     echo "installing:$debs"; \
     DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $debs; \
     dpkg --audit && apt-get check
+# Pillow and lxml built above, in place of the wheels
+RUN --mount=type=bind,from=pywheels,source=/wheels,target=/wheels \
+    PIP_BREAK_SYSTEM_PACKAGES=1 pip install --no-cache-dir --no-deps --force-reinstall /wheels/*.whl \
+ && site=/usr/local/lib/python3.13/dist-packages && test ! -e "$site/pillow.libs" \
+ && python3 -c "from PIL import Image, features; import lxml.etree as e; \
+assert features.check('jpg') and features.check('webp') and features.check('freetype2') and features.check('zlib'); \
+assert e.LIBXML_VERSION == (2, 15, 4) and e.LIBXSLT_VERSION == (1, 1, 45), (e.LIBXML_VERSION, e.LIBXSLT_VERSION); \
+print('Pillow', Image.__version__, 'lxml', e.LXML_VERSION, 'libxml2', e.LIBXML_VERSION)"
 COPY --from=go /out/tempio /usr/local/tempio/bin/tempio
 COPY --from=go /out/go2rtc /usr/local/go2rtc/bin/go2rtc
 COPY --from=ffmpeg /out/bin/ /usr/lib/ffmpeg/8.0/bin/
@@ -210,7 +264,11 @@ RUN chmod 755 /usr/local/bin/yq \
       "${OPENCV_VERSION}" "${FFMPEG_VERSION}" > "$site/opencv-${OPENCV_VERSION}.dist-info/METADATA" \
  && echo hardened-images > "$site/opencv-${OPENCV_VERSION}.dist-info/INSTALLER" \
  && (cd "$site" && ls cv2*.so opencv-${OPENCV_VERSION}.dist-info/* | sed 's/$/,,/' > opencv-${OPENCV_VERSION}.dist-info/RECORD) \
- && pip check \
+ && pip check && test ! -e "$site/pillow.libs" \
+ && for f in "$site"/sherpa_onnx.libs/libasound-*.so*; do ln -sf "/usr/lib/$(uname -m)-linux-gnu/libasound.so.2" "$f"; done \
+ && python3 -c "import sherpa_onnx; print('sherpa-onnx with Debian libasound')" \
+ && pip uninstall -y pip wheel && rm -f /usr/local/bin/pip /usr/local/bin/pip3 /usr/local/bin/pip3.* \
+ && hash -r && ! python3 -c "import pip" 2>/dev/null && ! command -v pip \
  && if dpkg-query -W -f '${Package} ${Version}\n' | grep -E 'deb12|bpo12'; then echo "Debian 12 packages left" >&2; exit 1; fi \
  && rm -rf /usr/lib/ffmpeg/5.0 /usr/lib/ffmpeg/7.0 \
  && sed -i 's#curl -fsSL \\#http-get \\#' /etc/s6-overlay/s6-rc.d/go2rtc/run \
