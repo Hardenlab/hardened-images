@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: hardened-images <noreply@github.com>
 Date: Mon, 7 Dec 2026 23:15:26 +0100
-Subject: [PATCH 2/4] Leave MemryX out: no CPython 3.13 modules
+Subject: [PATCH 2/5] Leave MemryX out: no CPython 3.13 modules
 
 Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
 ---

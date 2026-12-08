@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: hardened-images <noreply@github.com>
 Date: Tue, 8 Dec 2026 09:27:07 +0100
-Subject: [PATCH 3/4] Leave out memray, Mesa (AMD VA-API, Vulkan) and nginx's
+Subject: [PATCH 3/5] Leave out memray, Mesa (AMD VA-API, Vulkan) and nginx's
  libxml2
 
 memray (developer memory profiling, only with FRIGATE_MEMRAY_MODULES) bundles OpenSSL 1.0.2k, curl and Kerberos

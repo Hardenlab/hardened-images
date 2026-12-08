@@ -1,7 +1,7 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: hardened-images <noreply@github.com>
 Date: Tue, 8 Dec 2026 09:45:28 +0100
-Subject: [PATCH 4/4] Python 3.13.18 built from source in place of Debian's
+Subject: [PATCH 4/5] Python 3.13.18 built from source in place of Debian's
  3.13.5
 
 Debian 13 leaves Python's security fixes out of its stable release. Built with Debian's Expat, SQLite and libmpdec

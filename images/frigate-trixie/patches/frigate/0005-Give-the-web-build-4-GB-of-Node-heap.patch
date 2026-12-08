@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: hardened-images <noreply@github.com>
+Date: Tue, 8 Dec 2026 12:36:08 +0100
+Subject: [PATCH 5/5] Give the web build 4 GB of Node heap
+
+---
+ docker/main/Dockerfile | 2 ++
+ 1 file changed, 2 insertions(+)
+
+diff --git a/docker/main/Dockerfile b/docker/main/Dockerfile
+index f62d6bd4..df470926 100644
+--- a/docker/main/Dockerfile
++++ b/docker/main/Dockerfile
+@@ -360,6 +360,8 @@ CMD ["sleep", "infinity"]
+ FROM --platform=$BUILDPLATFORM node:20 AS web-build
+ 
+ WORKDIR /work
++# vite needs more than Node's default heap (about 2 GB) for this build; on a 16 GB CI runner it ran out
++ENV NODE_OPTIONS=--max-old-space-size=4096
+ COPY web/package.json web/package-lock.json ./
+ RUN npm install
+ 
+-- 
+2.34.1
+
