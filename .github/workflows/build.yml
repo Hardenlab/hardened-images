@@ -150,11 +150,14 @@ jobs:
           predicate-path: vex.json
           push-to-registry: true
           create-storage-record: false
-      # Grype's results, for the OpenVEX document of the multi-architecture index (job `publish`).
+      # Grype's results and the false positives found automatically, for the OpenVEX document of the
+      # multi-architecture index (job `publish`).
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: grype-${{ matrix.name }}-${{ matrix.version }}-${{ matrix.arch }}
-          path: scan/grype.json
+          path: |
+            scan/grype.json
+            scan/fixed-elsewhere.json
           retention-days: 1
 
   publish:
@@ -221,6 +224,8 @@ jobs:
           mapfile -t scans < <(find scans -name grype.json | sort)
           [ "${#scans[@]}" -gt 0 ] || { echo "::error::no scan results downloaded"; exit 1; }
           jq -s '{matches: (map(.matches) | add)}' "${scans[@]}" > grype.json
+          mapfile -t fixed < <(find scans -name fixed-elsewhere.json | sort)
+          jq -s 'add // [] | unique' "${fixed[@]}" < /dev/null > fixed-elsewhere.json
           python3 -I scripts/residuals.py vex grype.json "images/$NAME/residuals.toml" "$REPO" "$DIGEST" > vex.json
       - name: Attest the OpenVEX document
         uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2

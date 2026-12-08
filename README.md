@@ -20,15 +20,24 @@ Vulnerabilities **without a fix** are not counted there, and several images stil
 included: each report lists them with a note on when they matter, and the frigate and nextcloud reports open
 with their limits.
 
-**What scanners don't see.** Syft recognises FFmpeg by the text `FFmpeg version 9.1` that release builds carry.
-Builds made from git, such as BtbN's that Frigate uses, say `FFmpeg version n9.1-10-g918444b930` instead, so neither
-the official image's FFmpeg 8.1.1 nor ours (`/usr/lib/ffmpeg/8.0`, programs and libraries) appears in an SBOM; nor
-does the FFmpeg 9.1 that nextcloud builds into its programs, though it carries that text. Both images name their
-FFmpeg version in the label `org.hardenlab.ffmpeg` (their tests check the binary against it), and our
-scan adds FFmpeg to the SBOM from that label, with the same purl and CPE Syft's own classifier would give it
-(`scripts/residuals.py ffmpeg`): Grype then matches it like any other package, and a new FFmpeg advisory shows up in
-the report. If you scan the image yourself with Syft and Grype, do the same, or check the label's version by hand.
-The count above for the official image comes from the same step on its FFmpeg 8.1.1.
+**What scanners don't see.** Syft lists what package managers recorded: Debian's or Alpine's packages, pip's
+packages, Go modules. Native code that came in some other way is invisible to it, and so to Grype:
+- libraries bundled inside Python wheels (Pillow's Brotli and HarfBuzz);
+- libraries linked into another library (TensorFlow carries its own curl and SQLite, lxml its own libxml2);
+- programs built from git, such as the FFmpeg builds Frigate uses, which say `FFmpeg version n9.1-10-g918444b930`
+  instead of the `FFmpeg version 9.1` Syft looks for.
+
+Our scan adds them with [sbom-enrich](https://github.com/Hardenlab/sbom-enrich). It reads every native file of the
+image and identifies the code no package record covers:
+- from the SBOMs packages ship;
+- from the build IDs distributions publish;
+- from the libraries' own version functions, asked in a container without network;
+- from their names and version strings.
+
+Grype then matches these components like any other package. Each report lists the native files nothing identifies.
+The label `org.hardenlab.ffmpeg` still names an image's FFmpeg version; the image's tests check the binary against
+it. If you scan an image yourself with Syft and Grype alone, expect fewer findings than in these reports. The counts
+for the official images come from the same scan.
 
 What is left in each image, at every severity and with notes on where it comes from and when it matters:
 [caddy](images/caddy/VULNERABILITIES.md), [postgres](images/postgres/VULNERABILITIES.md),
@@ -119,6 +128,7 @@ They are drop-in replacements, except that **nothing runs as root** (frigate and
 ## Residual vulnerabilities
 
 Every build is scanned: [Syft](https://github.com/anchore/syft) lists the packages of the image,
+[sbom-enrich](https://github.com/Hardenlab/sbom-enrich) adds the native code Syft can't see,
 [Grype](https://github.com/anchore/grype) matches them (versions in `scripts/tools.env`). A finding is **reported**
 if it is a known exploited vulnerability ([CISA KEV](https://www.cisa.gov/known-exploited-vulnerabilities-catalog))
 of any severity, or a high/critical one whose package already has a fix.

@@ -6,19 +6,17 @@ package already has a fix. Each reported finding must be fixed in the image or d
 image's residuals.toml (at build time) or in its published OpenVEX document (when re-checking a published image).
 residuals.toml also declares false positives ([[false_positive]]): findings at any severity, reported or not, that
 don't apply to the package at all (a wrong match by the scanner or its data). They go into the OpenVEX document as
-not_affected too, so a scan that applies it no longer shows them.
+not_affected too, so a scan that applies it no longer shows them. False positives found automatically are read from
+fixed-elsewhere.json next to grype.json (scripts/scan.sh: sbom-enrich fixed-elsewhere, packages rebuilt from a newer
+Debian release that include the fix).
 
     residuals.py check <grype.json> <residuals.toml | vex.json>
         exit 1 if a reported finding is not documented
     residuals.py vex <grype.json> <residuals.toml> <repository> <digest>
         prints the OpenVEX document of the documented residuals found in this scan
-    residuals.py distro <sbom.json> <distro, e.g. debian:12>
-        rewrites the SBOM's distribution, for images whose /etc/os-release is wrong (label org.hardenlab.grype-distro)
-    residuals.py ffmpeg <sbom.json> <FFmpeg version, e.g. n9.1-10-g918444b930>
-        adds FFmpeg to the SBOM, for images whose FFmpeg Syft can't recognise (label org.hardenlab.ffmpeg)
     residuals.py report <name> <residuals.toml> <notes.toml> <scan dir>...
         prints images/<name>/VULNERABILITIES.md: every finding at any severity, one section per scan dir
-        (made by scripts/report.sh: grype.json, base/grype.json, meta.json)
+        (made by scripts/report.sh: grype.json, fixed-elsewhere.json, coverage.json, base/..., meta.json)
 
 Standard library only (Python 3.11+).
 """
@@ -71,6 +69,17 @@ def load_false_positives(path: Path) -> list[dict]:
                         "justification": entry["justification"], "why": " ".join(entry["why"].split()),
                         "added": entry["added"], "label": f"{','.join(sorted(vulns))} {entry['version']}"})
     return entries
+
+
+def load_automatic(scan_dir: Path) -> list[dict]:
+    """The false positives sbom-enrich found in this scan (fixed-elsewhere.json next to grype.json), each for its
+    exact vulnerability, package and version."""
+    path = scan_dir / "fixed-elsewhere.json"
+    if not path.exists():
+        return []
+    return [{"vulns": {e["vulnerability"]}, "packages": {e["package"]}, "version": e["version"],
+             "justification": e["justification"], "why": e["why"], "added": "automatic",
+             "label": f"{e['vulnerability']} {e['version']} (automatic)"} for e in json.loads(path.read_text())]
 
 
 def false_positive(entries: list[dict], vulnerability: str, package: str, version: str) -> dict | None:
@@ -135,7 +144,7 @@ def documented_keys(path: Path) -> tuple[set, str]:
 def check(grype_json: Path, documented: Path) -> int:
     findings = reported(grype_json)
     keys, by = documented_keys(documented)
-    false_positives = load_false_positives(documented)
+    false_positives = load_false_positives(documented) + load_automatic(grype_json.parent)
     found = matches(grype_json)
     undocumented = 0
     for f in findings:
@@ -183,7 +192,7 @@ def vex(grype_json: Path, residuals_toml: Path, repository: str, digest: str) ->
             statement["action_statement"] = (f"Relevant only in this case: {r['applies_when']} "
                                              f"How to check: {r['how_to_check']}")
         statements.append(statement)
-    false_positives = load_false_positives(residuals_toml)
+    false_positives = load_false_positives(residuals_toml) + load_automatic(grype_json.parent)
     declared = set()
     for (vulnerability, package, version), purl in sorted(matches(grype_json).items()):
         e = false_positive(false_positives, vulnerability, package, version)
@@ -196,7 +205,8 @@ def vex(grype_json: Path, residuals_toml: Path, repository: str, digest: str) ->
             "status": "not_affected",
             "justification": e["justification"],
             "impact_statement": f"False positive: {e['why']}",
-            "status_notes": f"False positive (documented {e['added']})",
+            "status_notes": "False positive (found automatically)" if e["added"] == "automatic"
+            else f"False positive (documented {e['added']})",
         })
     document = {
         "@context": OPENVEX_CONTEXT,
@@ -307,7 +317,12 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         "**Reported** findings (known exploited at any severity, or high/critical with a fix) are fixed or "
         "documented as residuals (`residuals.toml`, published with the image as signed OpenVEX). The others are "
         "listed for completeness; notes on them come from `notes.toml`. False positives (findings that don't apply "
-        "to the package at all) are declared in `residuals.toml` and published in the same OpenVEX as not affected.",
+        "to the package at all) are declared in `residuals.toml`, or found automatically for packages rebuilt from a newer "
+        "Debian release that include the fix, and published in the same OpenVEX as not affected.",
+        "",
+        "The scan covers native code the package managers don't record too (libraries bundled in Python wheels or "
+        "linked into other libraries, programs built from source), identified by "
+        "[sbom-enrich](https://github.com/Hardenlab/sbom-enrich); native files it can't identify are listed per image.",
         "",
         "Counts and rows are per vulnerability and source package: Grype reports a vulnerability once for every "
         "binary package built from the same source (e.g. `curl` and `libcurl4`), here they are one row.",
@@ -319,18 +334,20 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         meta = json.loads((scan_dir / "meta.json").read_text())
         findings = all_findings(scan_dir / "grype.json")
         base = all_findings(scan_dir / "base" / "grype.json") if (scan_dir / "base" / "grype.json").exists() else None
+        fps = false_positives + load_automatic(scan_dir)
+        base_fps = false_positives + load_automatic(scan_dir / "base")
         out += ["", f"## {meta['version']}: `{meta['image']}`", "", f"Digest `{meta['digest']}`.", ""]
-        def real(fs: list[dict]) -> list[dict]:
-            return [f for f in fs if not false_positive(false_positives, f["vulnerability"], f["package"], f["version"])]
+        def real(fs: list[dict], fps: list[dict]) -> list[dict]:
+            return [f for f in fs if not false_positive(fps, f["vulnerability"], f["package"], f["version"])]
 
         out += ["| | " + " | ".join(SEVERITY_ORDER) + " | Reported |", "|---|" + "---|" * (len(SEVERITY_ORDER) + 1)]
         if base is not None:
-            out.append(f"| official `{meta['base']}` | {counts(real(base))} |")
-        out.append(f"| **this image** | {counts(real(findings))} |")
-        dropped = len(grouped(findings)) - len(grouped(real(findings)))
+            out.append(f"| official `{meta['base']}` | {counts(real(base, base_fps))} |")
+        out.append(f"| **this image** | {counts(real(findings, fps))} |")
+        dropped = len(grouped(findings)) - len(grouped(real(findings, fps)))
         if dropped:
-            out += ["", f"Counts leave out the {dropped} false positives declared in `residuals.toml` (in both rows: "
-                        "the official image has the same packages); they are listed below, marked."]
+            out += ["", f"Counts leave out the {dropped} false positives; they are listed below, marked."]
+        out += coverage_lines(scan_dir)
         out.append("")
         if not findings:
             out.append("No known vulnerabilities.")
@@ -339,8 +356,8 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
         for g in grouped(findings):
             f = g[0]
             status = []
-            fp = next((e for m in g if (e := false_positive(false_positives, m["vulnerability"], m["package"],
-                                                             m["version"]))), None)
+            fp = next((e for m in g if (e := false_positive(fps, m["vulnerability"], m["package"], m["version"]))),
+                      None)
             if fp:
                 status.append(f"**False positive** (not affected in the image's OpenVEX). {fp['why']}")
             for member in g:
@@ -373,48 +390,24 @@ def report(name: str, residuals_toml: Path, notes_toml: Path, scan_dirs: list[Pa
     return 0
 
 
-#: Codenames for the distributions an image may declare in org.hardenlab.grype-distro.
-CODENAMES = {"debian:11": "bullseye", "debian:12": "bookworm", "debian:13": "trixie"}
-
-
-def set_distro(sbom_json: Path, distro: str) -> int:
-    """Grype matches packages against the data of the SBOM's distribution: set the real one."""
-    if distro not in CODENAMES:
-        sys.exit(f"unknown distro {distro!r}: one of {', '.join(CODENAMES)}")
-    name, _, version = distro.partition(":")
-    codename = CODENAMES[distro]
-    data = json.loads(sbom_json.read_text())
-    data["distro"] = {**data.get("distro", {}), "id": name, "versionID": version, "versionCodename": codename,
-                      "version": f"{version} ({codename})", "prettyName": f"{name} {version} (from label)"}
-    sbom_json.write_text(json.dumps(data))
-    print(f"distribution set to {distro} (label org.hardenlab.grype-distro)")
-    return 0
-
-
-def add_ffmpeg(sbom_json: Path, label: str) -> int:
-    """Syft recognises FFmpeg by "FFmpeg version X.Y[.Z]", what release builds say. Builds from git (BtbN's, which
-    Frigate uses) say "FFmpeg version nX.Y-<commits>-g<hash>" and are missed. The label names the version: add FFmpeg
-    as Syft's own classifier would (same purl and CPE), with the release the build comes from."""
-    import re
-
-    found = re.fullmatch(r"n?(\d+\.\d+(?:\.\d+)?)(?:-.*)?", label)
-    if not found:
-        sys.exit(f"FFmpeg version {label!r} not understood (expected e.g. n9.1-10-g918444b930 or 9.1)")
-    version = found.group(1)
-    data = json.loads(sbom_json.read_text())
-    if any(a.get("name") == "ffmpeg" and a.get("version") == version for a in data.get("artifacts", [])):
-        print(f"FFmpeg {version} already in the SBOM")
-        return 0
-    where = {"path": "/", "accessPath": f"label org.hardenlab.ffmpeg={label}", "annotations": {"evidence": "primary"}}
-    data.setdefault("artifacts", []).append({
-        "id": f"hardenlab-ffmpeg-{version}", "name": "ffmpeg", "version": version, "type": "binary",
-        "foundBy": "org.hardenlab.ffmpeg label", "locations": [where], "licenses": [], "language": "",
-        "cpes": [{"cpe": f"cpe:2.3:a:ffmpeg:ffmpeg:{version}:*:*:*:*:*:*:*", "source": "nvd-cpe-dictionary"}],
-        "purl": f"pkg:generic/ffmpeg@{version}",
-    })
-    sbom_json.write_text(json.dumps(data))
-    print(f"FFmpeg {version} added to the SBOM (label org.hardenlab.ffmpeg={label})")
-    return 0
+def coverage_lines(scan_dir: Path) -> list[str]:
+    """The native files the scan can't identify (sbom-enrich's coverage.json): no vulnerability data covers them."""
+    path = scan_dir / "coverage.json"
+    if not path.exists():
+        return []
+    coverage = json.loads(path.read_text())
+    unknown = [f for f in coverage["files"] if f["status"] == "unknown"]
+    third = coverage.get("third_party_packages") or []
+    total = sum(coverage["summary"].values())
+    lines = ["", f"Native files: {total}, of which {len(unknown)} not identified (no vulnerability data covers them)"
+             + (":" if unknown else ".")]
+    for f in unknown:
+        owner = f" (in the Python package `{f['owner']}`)" if f.get("owner") and f.get("vendored") else ""
+        lines.append(f"- `{f['path']}`{owner}")
+    if third:
+        lines += ["", "Packages from outside the distribution (installed with dpkg, no vulnerability data in the "
+                      "distribution's advisories): " + ", ".join(f"`{p}`" for p in third) + "."]
+    return lines
 
 
 def main(argv: list[str]) -> int:
@@ -422,10 +415,6 @@ def main(argv: list[str]) -> int:
         return check(Path(argv[1]), Path(argv[2]))
     if len(argv) == 5 and argv[0] == "vex":
         return vex(Path(argv[1]), Path(argv[2]), argv[3], argv[4])
-    if len(argv) == 3 and argv[0] == "distro":
-        return set_distro(Path(argv[1]), argv[2])
-    if len(argv) == 3 and argv[0] == "ffmpeg":
-        return add_ffmpeg(Path(argv[1]), argv[2])
     if len(argv) >= 5 and argv[0] == "report":
         return report(argv[1], Path(argv[2]), Path(argv[3]), [Path(a) for a in argv[4:]])
     print(__doc__, file=sys.stderr)
