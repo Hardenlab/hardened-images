@@ -2,9 +2,9 @@
 # Python 3.13 and numpy 2, from the Debian 13 work of Frigate's maintainers (upstream PR 23961, closed untested), then
 # the same changes as images/frigate on top:
 #  1. Debian packages upgraded (all of them Debian 13's: no Debian 12 packages left).
-#  2. tempio and go2rtc rebuilt: even their latest releases use a Go standard library and golang.org/x modules with
-#     known vulnerabilities. Sources pinned to the commit of the release Frigate ships; only golang.org/x is raised
-#     (checked by go.sum and the checksum database). yq from its official release, checked by sha256.
+#  2. tempio, go2rtc and yq rebuilt: even their latest releases use a Go standard library and golang.org/x modules
+#     with known vulnerabilities. Sources pinned to the commit of the release (for tempio and go2rtc, the one Frigate
+#     ships); only golang.org/x is raised (checked by go.sum and the checksum database).
 #  3. One FFmpeg for Frigate and opencv: the shared build of a newer release from BtbN/FFmpeg-Builds (the project
 #     Frigate's builds come from), pinned by sha256, in Frigate's folder /usr/lib/ffmpeg/8.0 (Frigate refers to it by
 #     path). Label org.hardenlab.ffmpeg names the version, checked by test.sh.
@@ -85,6 +85,12 @@ RUN git clone --quiet https://github.com/AlexxIT/go2rtc && cd go2rtc \
  && go get golang.org/x/net@latest golang.org/x/crypto@latest && go mod tidy \
  && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/go2rtc . \
  && /out/go2rtc -version
+# yq 4.54.3: Frigate's scripts read its configuration with it
+RUN git clone --quiet https://github.com/mikefarah/yq && cd yq \
+ && git checkout --quiet f2944b823f84906a127dbd29e4c2a3e60c4e550e \
+ && go get golang.org/x/net@latest golang.org/x/text@latest && go mod tidy \
+ && CGO_ENABLED=0 go build -trimpath -ldflags "-s -w" -o /out/yq . \
+ && /out/yq --version | grep -qF "v4.54.3"
 
 # opencv on Debian 13, as the base: the same Python (Debian's 3.13) and numpy as at run time. Static opencv libraries
 # inside one cv2 module, linked to the FFmpeg libraries above (RPATH, not RUNPATH: it also covers the libraries
@@ -244,8 +250,7 @@ COPY --from=ffmpeg /out/lib/ /usr/lib/ffmpeg/8.0/lib/
 COPY --from=opencv /opt/opencv/python/ /tmp/opencv/
 COPY patches/transformers-4.57.6-chat-template-path.patch /tmp/patches/
 COPY http-get /usr/local/bin/http-get
-ADD --checksum=sha256:129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973 \
-    https://github.com/mikefarah/yq/releases/download/v4.54.3/yq_linux_amd64 /usr/local/bin/yq
+COPY --from=go /out/yq /usr/local/bin/yq
 # starlette >= 1.3.1 (a known exploited vulnerability) needs fastapi 0.134;
 # hpack and hyperframe: the h2 that pip installs needs newer ones than Debian 13's python3-hpack and python3-hyperframe;
 # transformers pinned exactly, as the patch is for that version. PIP_BREAK_SYSTEM_PACKAGES as in Frigate's own build.
