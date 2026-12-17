@@ -10,6 +10,8 @@ to run **without root**. Built here once, used by every service that needs them.
 | `ghcr.io/hardenlab/redis` | `redis:<version>-alpine` | Alpine packages upgraded; starts as `redis` (uid 999) | `redis:8.12-alpine`: 1 → 0 |
 | `ghcr.io/hardenlab/nextcloud` | `nextcloud:<version>-fpm-alpine` | Alpine packages upgraded; FFmpeg 9.1 for video previews (as in Nextcloud All-in-One), built from source with only what previews use instead of Alpine's; starts as `www-data` (uid 82) | `nextcloud:35.0.3-fpm-alpine`: 13 → 0 |
 | `ghcr.io/hardenlab/imaginary` | h2non/imaginary at the commit Nextcloud All-in-One pins, `alpine` | Built the way AIO builds it, on an up-to-date Alpine; runs as `nobody`; refuses to start without a key | `nextcloud-releases/aio-imaginary:latest`: 12 → 0 |
+| `ghcr.io/hardenlab/beszel` | Beszel's source at the release tag, `scratch` | Hub and web interface built from the same source with the latest Go and the latest golang.org/x modules; otherwise the same image (entrypoint, volume, root user) | `henrygd/beszel:0.21.2`: 6 → 0 (2026-12-17) |
+| `ghcr.io/hardenlab/beszel-agent` | Beszel's source at the release tag, `scratch` | Agent built with the latest Go and the latest golang.org/x modules; otherwise the same image (entrypoint, volume, root user) | `henrygd/beszel-agent:0.21.2`: 6 → 0 (2026-12-17) |
 | `ghcr.io/hardenlab/frigate` | `ghcr.io/blakeblackshear/frigate:<version>` | Debian packages upgraded; one FFmpeg 9.1 (shared build) instead of Frigate's 8.1.1 and the 5.1 inside opencv's wheels; opencv 4.14 built against it; go2rtc and tempio rebuilt with the latest Go and patched dependencies; Python packages with fixes raised where Frigate still works with them (transformers 4.57.6 plus a backported fix); unused parts removed (FFmpeg 5.0 and 7.0, PyAV, audio transcription) | `frigate:0.18.4`: 293 → 3, all not affected (transformers, documented). Plus 24 (2 critical) scanners don't see in Frigate's FFmpeg 8.1.1 → 0. **Still has critical and high vulnerabilities without a fix** from Frigate's Debian 12 base: see [its limits](images/frigate/VULNERABILITIES.md#limits) |
 | `ghcr.io/hardenlab/frigate-trixie` (**experiment**) | Frigate's sources at the release, built here on `debian:13` | Frigate built from source on Debian 13 with Python 3.13 and numpy 2 (the Debian 13 work of Frigate's maintainers, upstream PR 23961, applied to the release), then the same changes as `frigate`; Python 3.13.18 built from source; Expat, SQLite, libpcap, libX11, libXrender, Kerberos, acl and ncurses rebuilt from Debian unstable's fixed versions; curl, wget, Mesa (no AMD GPUs), memray and nginx's libxml2 removed; MemryX left out (no Python 3.13 runtime). **Tested on one Intel N95 setup only**: see below | `frigate:0.18.4`: 293 → 3, the same 3 as `frigate` (transformers, not affected). No Debian 12 packages left; nginx with OpenSSL 3.5 (post-quantum key exchange). Without a fix: 0 critical and 12 high (Debian 13's base system, three Expat ones no release fixes), against 12 critical and 82 high in `frigate`. **Still has high vulnerabilities without a fix**: see [its limits](images/frigate-trixie/VULNERABILITIES.md#limits) |
 
@@ -43,7 +45,8 @@ What is left in each image, at every severity and with notes on where it comes f
 [caddy](images/caddy/VULNERABILITIES.md), [postgres](images/postgres/VULNERABILITIES.md),
 [redis](images/redis/VULNERABILITIES.md), [nextcloud](images/nextcloud/VULNERABILITIES.md),
 [imaginary](images/imaginary/VULNERABILITIES.md), [frigate](images/frigate/VULNERABILITIES.md),
-[frigate-trixie](images/frigate-trixie/VULNERABILITIES.md). Most of what is left has no fix anywhere yet (FFmpeg, SQLite and
+[frigate-trixie](images/frigate-trixie/VULNERABILITIES.md), [beszel](images/beszel/VULNERABILITIES.md),
+[beszel-agent](images/beszel-agent/VULNERABILITIES.md). Most of what is left has no fix anywhere yet (FFmpeg, SQLite and
 other Alpine packages, at the latest Alpine release) and is listed with a note on when it matters.
 
 ## Tags
@@ -63,7 +66,8 @@ version checker can tell when a newer upstream release is out.
 
 ## Using them
 
-They are drop-in replacements, except that **nothing runs as root** (frigate and frigate-trixie apart, see below):
+They are drop-in replacements, except that **nothing runs as root** (frigate, frigate-trixie, beszel and
+beszel-agent apart, see below):
 
 - **postgres:** an existing data directory must belong to uid 70 (it already does if the official image created
   it). The usual `POSTGRES_*` variables and `/docker-entrypoint-initdb.d` work as before.
@@ -84,6 +88,10 @@ They are drop-in replacements, except that **nothing runs as root** (frigate and
 - **imaginary** (tags are the commit, a 12-character prefix: h2non/imaginary publishes no releases, this follows
   the commit Nextcloud AIO pins): set `IMAGINARY_SECRET`, the same key as in Nextcloud's `preview_imaginary_key`;
   without it the container doesn't start. Listens on 9000, as `nobody`, with AIO's limits.
+- **beszel, beszel-agent:** the official images rebuilt between Beszel's releases, so that the Go standard library
+  and the golang.org/x modules are current; the program, its options and its files are Beszel's own. They run as
+  root, as the official ones do (the agent reads the Docker socket; an existing hub volume keeps working). Tags are
+  Beszel's version.
 - **frigate:** the official image with fewer vulnerabilities; same configuration, volumes and devices. It still
   runs as root, as the official one does (its s6 supervisor and the hardware access need it). FFmpeg is 9.1, from
   the same builds Frigate uses (BtbN/FFmpeg-Builds), in Frigate's folder `/usr/lib/ffmpeg/8.0`: tested with VAAPI and

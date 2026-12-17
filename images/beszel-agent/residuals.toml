@@ -1,0 +1,16 @@
+# Residual vulnerabilities: reported by scripts/scan.sh but not fixable in this image yet. Each one is published in
+# the image's signed OpenVEX attestation, so whoever runs the image can decide whether it matters to them.
+# Every field is required; the entry applies only to that exact package version. See "Residual vulnerabilities" in
+# README.md.
+#
+# [[residual]]
+# vulnerability = "CVE-2026-00000"   # the id Grype reports
+# package = "libexample"             # name and version as Grype reports them
+# version = "1.2.3"
+# status = "affected"                # affected | not_affected (not_affected also needs justification)
+# # justification = "vulnerable_code_not_in_execute_path"
+# why = "No fixed release upstream; the fix is announced for 1.2.4."
+# applies_when = "Only if the application passes untrusted input to libexample's X parser."
+# how_to_check = "Look for imports of libexample.x in your code or configuration."
+# review = "When Alpine ships libexample 1.2.4."
+# added = "2026-12-05"
