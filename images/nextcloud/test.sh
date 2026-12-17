@@ -11,7 +11,7 @@
 set -eu
 IMAGE=$1
 REDIS_IMAGE=${REDIS_IMAGE:-ghcr.io/hardenlab/redis:8.12}
-SAMPLES_IMAGE=${SAMPLES_IMAGE:-alpine:3.24}
+SAMPLES_IMAGE=${SAMPLES_IMAGE:-alpine:3.25}
 FFMPEG=$(docker inspect --format '{{index .Config.Labels "org.hardenlab.ffmpeg"}}' "$IMAGE")
 [ "$(docker run --rm --entrypoint id "$IMAGE" -u)" = 82 ] || { echo "not running as uid 82" >&2; exit 1; }
 

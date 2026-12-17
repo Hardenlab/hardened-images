@@ -47,3 +47,24 @@ why = """The advisory is about a malicious npm package that took the name of a N
 package.json of the app itself, shipped with Nextcloud in /usr/src/nextcloud/apps and marked "private": true, which
 npm refuses to publish: no npm package is installed."""
 added = "2026-12-05"
+
+# FFmpeg 9.1 advisories of 2026-12-16 about libavfilter filters. This image's FFmpeg is configured with
+# --disable-everything and only the filters the preview command uses (see the Dockerfile); the source files of these
+# filters are not compiled in (`ffmpeg -filters` lists the ones that are). textutils.c is built only with
+# drawtext, drawvg and qrencode, src_movie.c only with movie and amovie (libavfilter/Makefile of 9.1).
+[[false_positive]]
+vulnerabilities = ["CVE-2026-151018", "CVE-2026-151019", "CVE-2026-151020", "CVE-2026-151021", "CVE-2026-151022",
+                   "CVE-2026-151023", "CVE-2026-151024", "CVE-2026-151025", "CVE-2026-151026", "CVE-2026-151027",
+                   "CVE-2026-151028", "CVE-2026-151029", "CVE-2026-151030", "CVE-2026-151031", "CVE-2026-151032",
+                   "CVE-2026-151034", "CVE-2026-151035", "CVE-2026-151036", "CVE-2026-151037", "CVE-2026-151038",
+                   "CVE-2026-151039", "CVE-2026-151040", "CVE-2026-151041", "CVE-2026-151042", "CVE-2026-151043",
+                   "CVE-2026-151044", "CVE-2026-151045"]
+packages = ["ffmpeg"]
+version = "9.1"
+justification = "vulnerable_code_not_present"
+why = """Advisories about libavfilter filters this FFmpeg build leaves out (v360, drawgraph, stereo3d, showfreqs,
+showvolume, removelogo, waveform, dctdnoiz, headphone, the audio effects, histogram, movie and others). It is
+configured with --disable-everything and only the filters Nextcloud's preview command uses: buffer, buffersink,
+format, scale, null, trim, setpts, crop, transpose, hflip, vflip, rotate, zscale, tonemap. The vulnerable source
+files are not compiled in."""
+added = "2026-12-17"

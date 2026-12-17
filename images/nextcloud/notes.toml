@@ -27,27 +27,14 @@ advisories from 2014 to 2017 that NVD records without a version range, and two N
 malicious npm packages of the same name.
 """
 
+[[note]]
+vulnerabilities = ["CVE-2026-151033"]
+packages = ["ffmpeg"]
+version = "9.1"
+note = "The hflip filter (built here: it flips previews of mirrored videos) reads before the frame on Bayer frames 1 pixel wide. None of the decoders built here output Bayer pixel formats, so the filter never gets one. No fixed FFmpeg release yet."
 
 [[note]]
-vulnerabilities = ["CVE-2025-60876"]
-packages = ["busybox", "busybox-binsh", "ssl_client"]
-version = "1.37.0-r32"
-note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
-
-[[note]]
-vulnerabilities = ["CVE-2018-6553"]
-packages = ["cups-libs"]
-version = "2.4.19-r1"
-note = "About the AppArmor profile of Ubuntu's CUPS packages: does not apply here (Alpine, no AppArmor, no CUPS daemon: only the client library pulled in by other libraries)."
-
-[[note]]
-vulnerabilities = ["CVE-2026-58016"]
-packages = ["glib"]
-version = "2.88.4-r0"
-note = "GLib's parser of D-Bus introspection XML; matters only to a process that parses untrusted D-Bus introspection data. There is no D-Bus in the container. No fixed Alpine package yet."
-
-[[note]]
-vulnerabilities = ["*"]
-packages = ["sqlite-libs"]
-version = "3.53.4-r0"
-note = "SQLite from Alpine; the fixes are in 3.54.x, not yet in Alpine. Most are in the sqlite3 command-line shell or need an attacker-supplied database. Nextcloud uses it only when installed on SQLite (fine for tests; use PostgreSQL or MySQL/MariaDB otherwise)."
+vulnerabilities = ["CVE-2026-137076"]
+packages = ["ffmpeg"]
+version = "9.1"
+note = "avcodec_flush_buffers() keeps recycled frame buffers with earlier picture data: matters to programs that reuse one decoder across streams from different users. Nextcloud runs ffmpeg once per video, a new process each time. No fixed FFmpeg release yet."

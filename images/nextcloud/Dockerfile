@@ -14,7 +14,7 @@
 # FFMPEG_SHA256 is the release tarball's, checked against its signature (FFmpeg release signing key
 # FCF9 86EA 15E6 E293 A564 4F10 B432 2F04 D676 58D8).
 ARG VERSION
-ARG ALPINE_IMAGE=alpine:3.24
+ARG ALPINE_IMAGE=alpine:3.25
 ARG FFMPEG_VERSION=9.1
 ARG FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde2433
 
