@@ -17,7 +17,7 @@ to run **without root**. Built here once, used by every service that needs them.
 
 Counts from [Grype](https://github.com/anchore/grype): high/critical vulnerabilities whose package already has a
 fixed version, and known exploited ones at any severity; one per vulnerability and source package (Grype lists
-`curl` and `libcurl4` separately, these counts don't), on 2026-12-05. Only frigate and frigate-trixie have residual vulnerabilities today (see below), plus the arm64 builds of caddy, postgres and redis: BusyBox, until Alpine's aarch64 builders publish the fix.
+`curl` and `libcurl4` separately, these counts don't), on 2026-12-05. Only frigate and frigate-trixie have residual vulnerabilities today (see below), plus the arm64 builds of caddy, postgres and redis: BusyBox (CVE-2026-38753, 38754, 38755, 124747), until Alpine's aarch64 builders publish the fixes.
 Vulnerabilities **without a fix** are not counted there, and several images still have some, critical ones
 included: each report lists them with a note on when they matter, and the frigate and nextcloud reports open
 with their limits.
