@@ -18,7 +18,8 @@
 #  6. Removed, unused by Frigate at run time: virtualenv; PyAV and faster-whisper (audio transcription does NOT work);
 #     TensorFlow with keras and h5py (only for training custom classification models, which does NOT work: it bundled
 #     curl, SQLite and Brotli with known vulnerabilities; classification with trained models runs on LiteRT, kept);
-#     FFmpeg 5.0 and 7.0; curl and wget with the libraries only they used (their unfixed vulnerabilities were most of
+#     what TensorFlow and faster-whisper left behind, imported by nothing else: grpcio (it bundles zlib 1.3.2,
+#     CVE-2026-85091), absl-py, Markdown, Werkzeug, CTranslate2; FFmpeg 5.0 and 7.0; curl and wget with the libraries only they used (their unfixed vulnerabilities were most of
 #     the image's). Frigate's scripts used curl for local health checks and, in the Home Assistant add-on, to ask the
 #     Supervisor for the WebRTC address: http-get (Python's urllib) does it, and the health check is redefined.
 #  7. Debian 13 libraries with high vulnerabilities that Debian doesn't fix in its stable release, rebuilt for Debian 13
@@ -266,8 +267,9 @@ RUN chmod 755 /usr/local/bin/yq \
  && apt-get purge -y patch && apt-get clean && rm -rf /var/lib/apt/lists/* /tmp/patches \
  && pip uninstall -y virtualenv av faster-whisper opencv-python-headless opencv-contrib-python \
       tensorflow-cpu keras tensorboard tensorboard-data-server h5py gast google-pasta opt-einsum termcolor libclang \
-      astunparse optree namex \
+      astunparse optree namex grpcio absl-py markdown werkzeug ctranslate2 \
  && ! python3 -c "import tensorflow" 2>/dev/null \
+ && for m in grpc absl markdown werkzeug ctranslate2; do ! python3 -c "import $m" 2>/dev/null || exit 1; done \
  && rm -f /usr/local/lib/python3.13/lib-dynload/_test* /usr/local/lib/python3.13/lib-dynload/xx* \
       /usr/local/lib/python3.13/lib-dynload/_ctypes_test* /usr/local/lib/python3.13/lib-dynload/_xxtestfuzz* \
  && site=/usr/local/lib/python3.13/dist-packages && rm -rf "$site/cv2" \
