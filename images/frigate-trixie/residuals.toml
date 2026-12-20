@@ -51,3 +51,13 @@ added = "2026-12-05"
 # Debian unstable packages rebuilt for Debian 13 in this image (Dockerfile, stage backports): their findings that
 # Debian fixed in unstable are false positives found automatically by scripts/scan.sh (sbom-enrich fixed-elsewhere),
 # from Debian's security tracker; nothing to declare here.
+
+[[false_positive]]
+vulnerabilities = ["CVE-2026-85091"]
+packages = ["zlib"]
+version = "1.3.1"
+justification = "vulnerable_code_not_present"
+why = """Syft's binary classifier reads "1.3.1" in /usr/lib/x86_64-linux-gnu/libz.so.1.3.1, the library of Debian 13's
+zlib1g 1:1.3.dfsg+really1.3.1-1+deb13u1, which carries the fix (DSA-6613-1, Debian security tracker: fixed in
+trixie). The version string in the file stays 1.3.1; the gz_write fix is applied as a patch."""
+added = "2026-12-20"
