@@ -26,7 +26,7 @@ with their limits.
 packages, Go modules. Native code that came in some other way is invisible to it, and so to Grype:
 - libraries bundled inside Python wheels (Pillow's Brotli and HarfBuzz);
 - libraries linked into another library (TensorFlow carries its own curl and SQLite, lxml its own libxml2);
-- programs built from git, such as the FFmpeg builds Frigate uses, which say `FFmpeg version n9.1-10-g918444b930`
+- programs built from git, such as the FFmpeg builds Frigate uses, which say `FFmpeg version n9.1-55-g7b14643730`
   instead of the `FFmpeg version 9.1` Syft looks for.
 
 Our scan adds them with [sbom-enrich](https://github.com/Hardenlab/sbom-enrich). It reads every native file of the
