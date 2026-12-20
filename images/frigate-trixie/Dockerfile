@@ -157,7 +157,7 @@ ADD --checksum=sha256:98087fd181d9070724f3fbc65c7377db03038eb92bd882374daff44940
 ADD --checksum=sha256:9acfe68419c4d06a45c550321b3212762d92f41465062ca4ea19e632ee5d216e \
     https://download.gnome.org/sources/libxslt/1.1/libxslt-1.1.45.tar.xz /src/libs/
 ADD --checksum=sha256:02dd159783677a749c04adbdd02b55b8a2bcc7e054f51b76b549199a916ad584 \
-    https://zlib.net/zlib-1.4.tar.gz /src/libs/
+    https://github.com/madler/zlib/releases/download/v1.4/zlib-1.4.tar.gz /src/libs/
 ADD --checksum=sha256:3b08f5f4f9b4eb82f151a7040bfd6fe6c6fb922efe4b1659c66ea933276965e8 \
     https://ftp.gnu.org/pub/gnu/libiconv/libiconv-1.18.tar.gz /src/libs/
 RUN apt-get update \
