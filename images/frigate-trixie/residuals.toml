@@ -48,6 +48,35 @@ transformers/tokenization_utils_base.py."""
 review = "When Frigate moves to transformers 5.10 or later: drop the patch."
 added = "2026-12-05"
 
+[[residual]]
+vulnerability = "GHSA-p9cj-vqc4-6qf6"
+package = "transformers"
+version = "4.57.6"
+status = "not_affected"
+justification = "vulnerable_code_not_in_execute_path"
+why = """Fixed only in transformers 5.25, which Frigate 0.18 can't use."""
+applies_when = """Never in this image. The flaw is in the HTTP server of the "transformers serve" command, which Frigate \
+never starts: it uses transformers only for tokenizers and a feature extractor. The command can't start here either: \
+it stops with an ImportError on the openai package installed, and PyTorch, needed to load its models, is missing."""
+how_to_check = """"transformers serve --help" in the container ends with an ImportError."""
+review = "When Frigate moves to transformers 5.25 or later, or if openai is updated or PyTorch added to the image."
+added = "2026-12-24"
+
+# zeep: ONVIF, through onvif-zeep-async, whose latest release (4.3.0) still requires zeep < 5.
+[[residual]]
+vulnerability = "GHSA-26xg-pprf-xrpv"
+package = "zeep"
+version = "4.3.3"
+status = "not_affected"
+justification = "vulnerable_code_not_in_execute_path"
+why = """Fixed only in zeep 5.0.0; onvif-zeep-async requires zeep < 5, up to its latest release (4.3.0)."""
+applies_when = """Never in this image. The flaw is in the verification of WS-Security signatures (zeep.wsse.signature). \
+Frigate talks to ONVIF cameras with a user name token (UsernameToken), never with signatures, and xmlsec, which zeep \
+needs to verify them, is not in the image."""
+how_to_check = """python3 -c "import importlib.util as u; print(u.find_spec('xmlsec'))" in the container prints None."""
+review = "When onvif-zeep-async accepts zeep 5, or if xmlsec is ever added to the image."
+added = "2026-12-24"
+
 # Debian unstable packages rebuilt for Debian 13 in this image (Dockerfile, stage backports): their findings that
 # Debian fixed in unstable are false positives found automatically by scripts/scan.sh (sbom-enrich fixed-elsewhere),
 # from Debian's security tracker; nothing to declare here.
