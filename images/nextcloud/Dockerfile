@@ -21,7 +21,9 @@ ARG FFMPEG_SHA256=1a4d394ae63d190a526cd052eb4415c156b5c5e2df37efab41a7de0b8fde24
 FROM ${ALPINE_IMAGE} AS ffmpeg
 ARG FFMPEG_VERSION
 ARG FFMPEG_SHA256
-ADD --checksum=sha256:${FFMPEG_SHA256} https://ffmpeg.org/releases/ffmpeg-${FFMPEG_VERSION}.tar.xz /src/ffmpeg.tar.xz
+# The release tarball from Alpine's mirror: ffmpeg.org resets connections from GitHub's runners (2027-01-01). The
+# checksum above makes it the same file wherever it comes from.
+ADD --checksum=sha256:${FFMPEG_SHA256} https://distfiles.alpinelinux.org/distfiles/v3.25/ffmpeg-${FFMPEG_VERSION}.tar.xz /src/ffmpeg.tar.xz
 RUN apk upgrade --no-cache \
  && apk add --no-cache build-base nasm pkgconf linux-headers dav1d-dev zimg-dev zlib-dev scanelf \
  && mkdir /src/ffmpeg && tar -xJf /src/ffmpeg.tar.xz -C /src/ffmpeg --strip-components=1 \
