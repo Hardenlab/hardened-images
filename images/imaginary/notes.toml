@@ -9,18 +9,6 @@
 # note = "Comes from X; no fixed release yet."
 
 [[note]]
-vulnerabilities = ["CVE-2025-60876"]
-packages = ["busybox", "busybox-binsh", "ssl_client"]
-version = "1.37.0-r32"
-note = "BusyBox's wget applet accepts control characters in the URL path, allowing HTTP header injection. Matters only if something in the container runs wget (or ssl_client) on a URL an attacker controls; the image's own processes never do. No fixed Alpine package yet: it goes away with an Alpine update."
-
-[[note]]
-vulnerabilities = ["CVE-2026-58016"]
-packages = ["glib"]
-version = "2.88.4-r0"
-note = "GLib's parser of D-Bus introspection XML; matters only to a process that parses untrusted D-Bus introspection data. There is no D-Bus in the container. No fixed Alpine package yet."
-
-[[note]]
 vulnerabilities = ["*"]
 packages = ["openexr-libiex", "openexr-libilmthread", "openexr-libopenexr", "openexr-libopenexrcore"]
 version = "3.4.15-r0"
@@ -28,12 +16,48 @@ note = "OpenEXR's HTJ2K decoder, in a library libvips links. Not reachable throu
 
 [[note]]
 vulnerabilities = ["*"]
-packages = ["sqlite-libs"]
-version = "3.53.4-r0"
-note = "SQLite from Alpine; the fixes are in 3.54.x, not yet in Alpine. Most are in the sqlite3 command-line shell or need an attacker-supplied database. Here it is a dependency of the image libraries: requests to imaginary carry images, not SQLite databases."
-
-[[note]]
-vulnerabilities = ["*"]
 package = "github.com/rs/cors"
 version = "v0.0.0-20170727213201-7af7a1e09ba3"
 note = "The pinned imaginary commit depends on an old rs/cors. It is used only when CORS is turned on (the -cors flag), which this image does not do."
+
+[[note]]
+vulnerabilities = ["CVE-2026-120664"]
+packages = ["libcrypto3", "libssl3"]
+version = "3.5.10-r0"
+note = "Checking a crafted certificate can take up to about a minute of CPU, only in a program whose certificate callback accepts every error (OpenSSL rates it low). imaginary is written in Go and uses Go's own TLS; OpenSSL is here for Alpine's tools and as a dependency of the PDF library. Fixed in OpenSSL 3.5.11; no fixed Alpine package yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-152923", "CVE-2026-154741", "CVE-2026-154742", "CVE-2026-156327", "CVE-2026-156328", "CVE-2026-156329", "CVE-2026-156330", "CVE-2026-156331", "CVE-2026-156332", "CVE-2026-156333", "CVE-2026-156334", "CVE-2026-156335"]
+packages = ["sqlite-libs"]
+version = "3.54.1-r2"
+note = "SQLite from Alpine. Nine are fixed in SQLite 3.55.0, the three in FTS5 (CVE-2026-152923, CVE-2026-154741, CVE-2026-154742) only after it; no fixed Alpine package yet. They need someone able to run their own SQL or to supply a crafted database, or are in parts not present here (the sqlite3 command-line shell and its extensions). Here only NSS uses it, for its certificate store, as a dependency of the PDF library: requests to imaginary carry images and PDFs, not SQLite databases."
+
+[[note]]
+vulnerabilities = ["CVE-2026-157324"]
+packages = ["busybox", "busybox-binsh", "ssl_client"]
+version = "1.37.0-r35"
+note = "The defect is in BusyBox's httpd web server, which Alpine's busybox package doesn't include (`busybox --list`): nothing to attack here."
+
+[[note]]
+vulnerabilities = ["CVE-2026-157325"]
+packages = ["busybox", "busybox-binsh", "ssl_client"]
+version = "1.37.0-r35"
+note = "BusyBox's wget sends the user and password written in a URL to the host it is redirected to. Matters only if something in the container runs wget on a URL with credentials in it; the image's own processes never run it. No fixed Alpine package yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-157917", "CVE-2026-157918"]
+packages = ["openjpeg"]
+version = "2.5.4-r2"
+note = "Both are in OpenJPIP, OpenJPEG's server for streaming JPEG 2000 over the network. It is not in the image: only the decoding library (libopenjp2) is."
+
+[[note]]
+vulnerabilities = ["CVE-2023-37769"]
+packages = ["pixman"]
+version = "0.46.4-r0"
+note = "A report about `stress-test`, a test program in pixman's sources that is not installed."
+
+[[note]]
+vulnerabilities = ["CVE-2026-45110"]
+packages = ["libarchive"]
+version = "3.8.11-r0"
+note = "Exclusion patterns (--exclude) can be bypassed on file systems that treat different Unicode forms of a name as the same, such as macOS's. Matters to programs that extract archives with exclusions; here libarchive is a dependency of libvips, and imaginary extracts no archives. No fixed Alpine package yet."

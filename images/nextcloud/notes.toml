@@ -21,10 +21,10 @@ Previews are made for MP4/MOV/3GP, Matroska/WebM, AVI, MPEG-TS/PS, WMV/ASF, FLV 
 VP8, VP9, AV1, MPEG-1/2/4, WMV/VC-1, H.263, Motion JPEG, Theora or ProRes video, HDR included (tone-mapped). A
 video in another format gets no preview; it is stored, opened and downloaded as usual.
 
-What is left has no fix yet (SQLite, GLib, CUPS libraries and others), each listed below with a note on when it
-matters. Five findings, three of them critical, are false positives declared in the image's OpenVEX: ImageMagick
-advisories from 2014 to 2017 that NVD records without a version range, and two Nextcloud apps mistaken for
-malicious npm packages of the same name.
+What is left has no fixed package yet (SQLite, OpenSSL, LibRaw, tar and others), each listed below with a note on
+when it matters. The findings marked as false positives are declared in the image's OpenVEX: ImageMagick advisories
+from 2014 to 2017 that NVD records without a version range, two Nextcloud apps mistaken for malicious npm packages
+of the same name, and FFmpeg filters this build leaves out.
 """
 
 [[note]]
@@ -38,3 +38,99 @@ vulnerabilities = ["CVE-2026-137076"]
 packages = ["ffmpeg"]
 version = "9.1"
 note = "avcodec_flush_buffers() keeps recycled frame buffers with earlier picture data: matters to programs that reuse one decoder across streams from different users. Nextcloud runs ffmpeg once per video, a new process each time. No fixed FFmpeg release yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-150003"]
+packages = ["ffmpeg"]
+version = "9.1"
+note = "A video with an undefined colour primaries value crashes FFmpeg when it converts between colour gamuts with swscale. Nextcloud's preview commands don't ask swscale for that: tried on AV1 files made with such values, they don't crash. If one did, only that video's preview would be missing (one ffmpeg process per video). No fixed FFmpeg release yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-150646"]
+packages = ["ffmpeg"]
+version = "9.1"
+note = "Needs the person running ffmpeg to pass out-of-range parameters to the bicubic scaler and convert to 4-bit RGB. Nextcloud's preview commands are fixed and do neither. No fixed FFmpeg release yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-155675"]
+packages = ["ffmpeg"]
+version = "9.1"
+note = "The defect is in the setts bitstream filter, which this FFmpeg build leaves out (`ffmpeg -bsfs` lists the ones it has)."
+
+[[note]]
+vulnerabilities = ["CVE-2026-120664"]
+packages = ["libcrypto3", "libssl3", "openssl"]
+version = "3.5.10-r0"
+note = "Checking a crafted certificate can take up to about a minute of CPU, only in a program whose certificate callback accepts every error (OpenSSL rates it low). Nextcloud's code doesn't set up such a check, its LDAP option to skip certificate validation included. Fixed in OpenSSL 3.5.11; no fixed Alpine package yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-152923", "CVE-2026-154741", "CVE-2026-154742", "CVE-2026-156327", "CVE-2026-156328", "CVE-2026-156329", "CVE-2026-156330", "CVE-2026-156331", "CVE-2026-156332", "CVE-2026-156333", "CVE-2026-156334", "CVE-2026-156335"]
+packages = ["sqlite-libs"]
+version = "3.54.1-r2"
+note = "SQLite from Alpine. Nine are fixed in SQLite 3.55.0, the three in FTS5 (CVE-2026-152923, CVE-2026-154741, CVE-2026-154742) only after it; no fixed Alpine package yet. They need someone able to run their own SQL or to supply a crafted database, or are in parts not present here (the sqlite3 command-line shell and its extensions). PHP links it for Nextcloud's SQLite database, meant for small or test installations: with PostgreSQL or MySQL Nextcloud doesn't use it. Its code has no full-text (FTS) or R-Tree tables, and no feature that opens users' files as databases was found."
+
+[[note]]
+vulnerabilities = ["CVE-2026-157324"]
+packages = ["busybox", "busybox-binsh", "ssl_client"]
+version = "1.38.0-r13"
+note = "The defect is in BusyBox's httpd web server, which Alpine's busybox package doesn't include (`busybox --list`): nothing to attack here."
+
+[[note]]
+vulnerabilities = ["CVE-2026-157325"]
+packages = ["busybox", "busybox-binsh", "ssl_client"]
+version = "1.38.0-r13"
+note = "BusyBox's wget sends the user and password written in a URL to the host it is redirected to. Matters only if something in the container runs wget on a URL with credentials in it; the image's own processes never run it. No fixed Alpine package yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-157917", "CVE-2026-157918"]
+packages = ["openjpeg"]
+version = "2.5.4-r2"
+note = "Both are in OpenJPIP, OpenJPEG's server for streaming JPEG 2000 over the network. It is not in the image: only the decoding library (libopenjp2) is."
+
+[[note]]
+vulnerabilities = ["CVE-2026-111272", "CVE-2026-135167", "CVE-2026-135176", "CVE-2026-135177"]
+packages = ["libraw"]
+version = "0.22.2-r0"
+note = "LibRaw reads camera raw files for ImageMagick's DNG module. Nextcloud's own previews don't reach it: they have no raw format, and they tell ImageMagick which format to read instead of letting it guess. Matters with an app that opens raw photos through ImageMagick: a crafted file could crash the PHP process. Two of the four (CVE-2026-135176, CVE-2026-135177) also need options a program has to turn on. No fixed Alpine package yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-5704", "CVE-2026-18477", "CVE-2026-18508"]
+packages = ["tar"]
+version = "1.35-r5"
+note = "GNU tar, in the official image. Matters when someone extracts an untrusted archive with it, or restores an incremental backup. Nextcloud's code doesn't run it: it reads tar archives with a PHP library. Take care if you run tar in the container yourself. No fixed Alpine package yet."
+
+[[note]]
+vulnerabilities = ["CVE-2026-145353", "CVE-2026-145354", "CVE-2026-152646"]
+packages = ["avahi-libs"]
+version = "0.9_rc5-r1"
+note = "Avahi finds printers on the local network; only its client libraries are here, as a dependency of CUPS's, itself one of Ghostscript's. Two are in the Avahi daemon, which is not installed; the third needs a D-Bus service, and there is none in the container."
+
+[[note]]
+vulnerabilities = ["CVE-2018-6553"]
+packages = ["cups-libs"]
+version = "2.4.21-r0"
+note = "About the AppArmor profile Debian and Ubuntu shipped with the CUPS print server in 2018. Here there is only the CUPS client library, a dependency of Ghostscript: no server and no such profile."
+
+[[note]]
+vulnerabilities = ["CVE-2023-38560"]
+packages = ["ghostscript"]
+version = "10.08.0-r0"
+note = "The defect is in GhostPCL, the interpreter for PCL printer files built from the same sources. It is not installed: the image has Ghostscript only, for PDF and PostScript."
+
+[[note]]
+vulnerabilities = ["CVE-2023-37769"]
+packages = ["pixman"]
+version = "0.46.4-r0"
+note = "A report about `stress-test`, a test program in pixman's sources that is not installed."
+
+[[note]]
+vulnerabilities = ["CVE-2025-46686", "CVE-2025-49112"]
+packages = ["redis"]
+version = "6.3.0"
+note = "About the Redis and Valkey servers. What was found is PHP's Redis client extension (phpredis 6.3.0), matched because it has the same name: there is no Redis server in the image."
+
+[[note]]
+vulnerabilities = ["GHSA-gq4g-fpc9-vjfq"]
+packages = ["web-auth/webauthn-lib"]
+version = "4.9.3"
+note = "Concerns programs that use the library's generator of fake credentials (SimpleFakeCredentialGenerator) without a secret, to hide which users exist. Nextcloud's code never uses it. The fix is in 5.3.5, a major version Nextcloud has to adopt."
